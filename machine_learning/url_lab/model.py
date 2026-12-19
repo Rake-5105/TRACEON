@@ -9,7 +9,6 @@ from itertools import islice
 from pathlib import Path
 
 import numpy as np
-import xgboost as xgb
 from app.features import VERSION
 from benchmark import PIN, PROJECT
 from scipy.special import expit, logit
@@ -69,7 +68,9 @@ def fit(name, x, y, base, calibration, version, psl):
         estimator.fit(x[base], y[base])
         payload["trees"] = forest_data(estimator)
     else:
-        estimator = xgb.XGBClassifier(random_state=seed, n_jobs=jobs, **params)
+        from xgboost import XGBClassifier
+
+        estimator = XGBClassifier(random_state=seed, n_jobs=jobs, **params)
         estimator.fit(x[base], y[base])
         raw = estimator.get_booster().save_raw(raw_format="ubj")
         payload["ubj"] = base64.b64encode(raw).decode("ascii")
@@ -93,7 +94,9 @@ class Predictor:
         self.data = payload
         self.psl = psl
         if payload["name"] == "xgboost":
-            self.booster = xgb.Booster(params={"nthread": CFG["threads"], "device": "cpu"})
+            from xgboost import Booster
+
+            self.booster = Booster(params={"nthread": CFG["threads"], "device": "cpu"})
             self.booster.load_model(bytearray(base64.b64decode(payload["ubj"], validate=True)))
             self.booster.set_param({"nthread": CFG["threads"], "device": "cpu"})
         if payload["name"] == "forest":

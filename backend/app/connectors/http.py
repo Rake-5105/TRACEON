@@ -50,6 +50,7 @@ class Http:
         cap: int = 131072,
         params: dict[str, str] | None = None,
         prefer: str | None = None,
+        cursor_request: bool = False,
     ) -> bytes:
         headers = {"Accept-Encoding": "identity"}
         if token is not None:
@@ -58,9 +59,9 @@ class Http:
             headers["Prefer"] = prefer
         try:
             if self.client is not None:
-                return self._get(self.client, url, headers, params, cap)
+                return self._get(self.client, url, headers, params, cap, cursor_request)
             with httpx.Client(timeout=httpx.Timeout(8, connect=4), trust_env=False) as client:
-                return self._get(client, url, headers, params, cap)
+                return self._get(client, url, headers, params, cap, cursor_request)
         except httpx.HTTPError:
             raise Unavailable("provider_unavailable", 503) from None
 
@@ -71,6 +72,7 @@ class Http:
         headers: dict[str, str],
         params: dict[str, str] | None,
         cap: int,
+        cursor_request: bool,
     ) -> bytes:
         deadline = time.monotonic() + 20
         with client.stream(
@@ -86,6 +88,8 @@ class Http:
                 raise Unavailable("reauthorization_required", 409)
             if response.status_code == 403:
                 raise Unavailable("provider_permission_denied", 403)
+            if response.status_code == 410 and cursor_request:
+                raise Unavailable("cursor_expired", 409)
             if response.status_code == 404:
                 raise Unavailable("message_unavailable", 404)
             if response.status_code != 200:

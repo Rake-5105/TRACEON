@@ -17,8 +17,10 @@ export default defineConfig(({ command, mode }) => {
     proxy = { "/api": {
       target,
       changeOrigin: true,
+      ws: true,
       configure: (server) => {
         server.on("proxyReq", (request) => request.setHeader("Authorization", `Bearer ${token}`));
+        server.on("proxyReqWs", (request) => request.setHeader("Authorization", `Bearer ${token}`));
       }
     } };
   }

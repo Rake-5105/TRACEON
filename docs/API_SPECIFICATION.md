@@ -69,3 +69,19 @@ The frontend uses the existing same-origin proxy and its development bearer. Eac
 | POST `/{id}/disconnect` | Block local access and discard active credentials and handles |
 
 Acquisition exposes duplicate status, timing, message size and parser/representation metadata. Provider credentials, message bytes, and evidence digests stay server-side. See [implementation and limits](PHASE_06_REPORT.md).
+
+
+## Phase 07 monitoring API
+
+The monitoring resource is `/api/v1/mailboxes/{id}/monitor`. Paths in the table are relative to this resource unless absolute. Owner authentication, origin and CSRF controls follow Phase 06. Application-level session changes do not govern previously authorized background work.
+
+| Method and path | Purpose |
+|---|---|
+| `GET` monitoring resource | Status, baseline, synchronization and work counts, plus up to 20 recent events |
+| `GET` monitoring resource with `?after={id}` | Up to 100 events after a database event ID, with a replay cursor and `more` |
+| `POST /start` | Requires `test_account: true`. Optional `experimental: true` requires enabled research configuration |
+| `POST /pause`, `POST /resume` | Empty JSON object. Pause preserves cursor, resume reconciles |
+| `WS /stream?after={id}` | Dev proxy bearer, owner cookie and strict Origin. Rechecks validity and ownership during the stream |
+| `POST /api/v1/provider-notifications/graph` | Optional explicitly configured Graph endpoint. Handles the plain-text validation challenge, or validates subscriber, tenant, mailbox and client state before durable hint intake |
+
+Session credentials stay in the HTTP-only cookie and the server-side Vite proxy. The stream carries status and allowlisted events. Numeric database event IDs travel as strings to avoid JavaScript precision loss. Older UI history can be replayed by ID. The disconnect response includes local revocation status and optional remote subscription cleanup outcome.

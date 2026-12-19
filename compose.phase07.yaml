@@ -1,0 +1,40 @@
+# Use with compose.yaml. The Windows host owns monitor and browser sessions.
+services:
+  monitoring-worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.monitor
+      target: ${PHASE07_WORKER_TARGET:-monitor}
+    environment:
+      APP_ENV: development
+      APP_VERSION: ${APP_VERSION:-0.1.0}
+      DATABASE_URL: postgresql+psycopg://${APP_DB_USER:-email_app}:${APP_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-email_threat}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/1
+      CELERY_BROKER_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD}@redis:6379/1
+      DEV_API_TOKEN: ${DEV_API_TOKEN}
+      MAILBOX_PRIVATE_DIR: /run/traceon-connectors
+    volumes:
+      - type: bind
+        source: ${PHASE07_PRIVATE_DIR:-${LOCALAPPDATA}/EmailThreatPlatform-Phase06}
+        target: /run/traceon-connectors
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.workers.celery_app:celery_app inspect ping --timeout=3 -d mailbox-monitor@$$(hostname) | grep -q pong"]
+      interval: 20s
+      timeout: 8s
+      retries: 4
+      start_period: 10s
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 75s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [internal]

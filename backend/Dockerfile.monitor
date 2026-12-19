@@ -1,0 +1,32 @@
+FROM ghcr.io/astral-sh/uv:0.11.3 AS uvbin
+FROM python:3.12-slim AS monitor-dependencies
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_LINK_MODE=copy HOME=/tmp
+COPY --from=uvbin /uv /usr/local/bin/uv
+WORKDIR /app/backend
+COPY backend/pyproject.toml ./
+COPY backend/phase06/pyproject.toml backend/phase06/uv.lock ./phase06/
+RUN uv sync --project phase06 --frozen --no-dev --no-install-project
+ENV PATH="/app/backend/phase06/.venv/bin:${PATH}"
+CMD ["celery", "-A", "app.workers.celery_app:celery_app", "worker", "-Q", "mailbox-monitor", "--loglevel=WARNING", "--concurrency=1", "--hostname=mailbox-monitor@%h"]
+
+FROM monitor-dependencies AS monitor
+COPY backend/app ./app
+USER 10001:10001
+
+FROM monitor-dependencies AS research
+WORKDIR /app
+COPY machine_learning/pyproject.toml ./machine_learning/
+COPY machine_learning/url_lab/pyproject.toml machine_learning/url_lab/uv.lock ./machine_learning/url_lab/
+RUN uv sync --project machine_learning/url_lab --frozen --no-dev --no-install-project \
+    --no-install-package xgboost --no-install-package nvidia-nccl-cu13
+COPY backend/research ./backend/research
+COPY backend/verify_data.py ./backend/
+COPY docs/phase02-manifest.json ./docs/
+COPY machine_learning/*.py machine_learning/protocol.json ./machine_learning/
+COPY machine_learning/review_pilot ./machine_learning/review_pilot
+COPY machine_learning/url_lab ./machine_learning/url_lab
+COPY machine_learning/weak_email ./machine_learning/weak_email
+COPY backend/app ./backend/app
+ENV PHASE07_RESEARCH_PYTHON=/app/machine_learning/url_lab/.venv/bin/python
+WORKDIR /app/backend
+USER 10001:10001

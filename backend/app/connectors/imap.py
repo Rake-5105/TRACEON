@@ -103,6 +103,17 @@ def integer(value: bytes | None) -> int:
     return number
 
 
+def received_at(meta: bytes) -> str | None:
+    match = re.search(rb'INTERNALDATE "([^\"]{1,48})"', meta)
+    if match:
+        try:
+            parsed = parsedate_to_datetime(match[1].decode("ascii"))
+            return parsed.astimezone(UTC).isoformat() if parsed.tzinfo else None
+        except (ValueError, UnicodeError, OverflowError):
+            return None
+    return None
+
+
 def field(line: bytes, name: bytes) -> bytes | None:
     found = re.search(rb"\b" + name + rb" ([0-9]{1,10})(?=[ )]|$)", line)
     return found[1] if found else None
@@ -194,15 +205,7 @@ class Imap:
             results = []
             for uid in parsed:
                 meta = self.metadata(client, uid)
-                match = re.search(rb'INTERNALDATE "([^"]{1,48})"', meta)
-                try:
-                    received = (
-                        parsedate_to_datetime(match[1].decode("ascii")).astimezone(UTC).isoformat()
-                        if match
-                        else None
-                    )
-                except (ValueError, UnicodeError, OverflowError):
-                    received = None
+                received = received_at(meta)
                 flags = imaplib.ParseFlags(meta)
                 key = f"{validity}:{uid}"
                 results.append(MessageRef(key, received, b"\\Seen" not in flags))
@@ -246,4 +249,4 @@ class Imap:
                 or len(message) > cap
             ):
                 raise Unavailable("invalid_provider_response")
-            return Acquired(message, reference.received, "imap_body_peek")
+            return Acquired(message, received_at(meta) or reference.received, "imap_body_peek")

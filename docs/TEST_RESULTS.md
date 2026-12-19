@@ -169,3 +169,20 @@ Live Gmail owner consent and read-only acquisition were confirmed. An aggregate-
 The subsequent local-session update passed the full integration command with **58 passed, 0 failed, 0 skipped** and the existing upstream warning. The added fixture verifies the matching two-hour cookie and database expiry, a still-valid local session at one hour, and the original mailbox connection after local expiry and sign-in. See [provider evidence](PHASE_06_REPORT.md), [local setup](PHASE_06_PROVIDER_SETUP.md) and [connector security policy](SECURITY_POLICY.md#phase-06-local-boundary).
 
 The repeat-connect and inbox-preview update passed the full integration command with **60 passed, 0 failed, 0 skipped** and the existing upstream warning. The added fixtures cover owner-scoped repeat authorization rejection, a pending callback after a connection was established, an explicit reconnect after disconnect, and preview limits of five and ten with requests for eleven rejected. Frontend type checking, lint and production build passed.
+
+
+## Phase 07 validation on 2026-12-19
+
+| Check | Status | Actual outcome |
+|---|---|---|
+| `scripts/phase07.ps1 -Action tests` | PASS | 77 passed, 3 integration tests deselected, 0 failed, 0 skipped. Ruff, strict mypy (38 files), TypeScript, ESLint and Vite production build (19 modules) passed. |
+| `scripts/phase07.ps1 -Action integration` | PASS | 3 passed, 77 unit tests deselected, 0 failed, 0 skipped. PostgreSQL head `0003_phase07_monitoring`, PostgreSQL and Redis readiness, and actual Linux worker integration. The worker handled 5 discovered jobs, 3 unique acquisitions, 1 duplicate and 1 unavailable fixture. |
+| `scripts/phase07.ps1 -Action integration -Research` | PASS | 3 passed, 76 unit tests deselected, 0 failed, 0 skipped in the timed research run before the final bounded recovery guard. All three acquired fixtures returned `BELOW_RESEARCH_THRESHOLD` using the existing pinned bundle. |
+| `scripts/urls.ps1 -Action tests` | PASS | 24 preservation checks passed after the optional CPU worker stopped importing XGBoost on the Random Forest path. |
+| Actual frontend/API connection | PASS | Temporary loopback Vite and Uvicorn served the UI and live readiness at HTTP 200. An authenticated WebSocket upgraded to HTTP 101 and replayed a committed fixture event. |
+| Replay delay with ASGI fixture | PASS | 5 samples, p50 629.86 ms, nearest-rank p95 638.76 ms from transaction return to receipt. |
+| Default worker and standalone monitor startup | PASS | Compose worker became healthy via its actual Redis-backed Celery health check. The separate Windows monitor logged startup with monitoring off. |
+| Research latency | PARTIAL | Two cold samples had p50 7,711.97 ms and nearest-rank p95 7,792.78 ms. The single warm sample was 16.93 ms. The cold stage exceeded the 2-second engineering goal. |
+| Consented live Gmail, Graph and IMAP monitoring | NOT RUN | Live lifecycle and owner-sent message evidence remain pending. Recorded tests used synthetic provider inputs; no live mailbox was processed. |
+
+The backend runs emitted the existing Starlette TestClient deprecation. The monitoring database changes and all reproduction details are recorded in the [Phase 07 implementation report](PHASE_07_REPORT.md).

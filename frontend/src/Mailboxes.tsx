@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import Monitoring from "./Monitoring";
 
 type Provider = "gmail" | "graph" | "imap";
 type Connection = { id: string; provider: Provider; status: string };
@@ -54,6 +55,8 @@ const statuses: Record<string, string> = {
   mailbox_disconnected: "This mailbox is disconnected.",
   mailbox_already_connected: "This mailbox is already connected. Use List inbox.",
   provider_not_configured: "Configure this provider locally first.",
+  another_monitor_active: "Pause the active mailbox before starting another monitor.",
+  research_not_enabled: "Enable the pinned research bundle in the protected local settings first.",
 };
 
 async function mailbox<T>(path: string, body?: unknown, csrf?: string): Promise<T> {
@@ -213,7 +216,8 @@ export default function Mailboxes() {
         <span className="muted">List inbox shows recent messages. Select one to acquire it.</span>
       </div>}
       {!session.connections?.length && <p>No connected mailbox.</p>}
-      {session.connections?.map(connection => <div key={connection.id} className="mailbox-actions">
+      {session.connections?.map(connection => <div key={connection.id}>
+        <div className="mailbox-actions">
         <span>{providers[connection.provider]} · {connection.status.replaceAll("_", " ")}</span>
         <button type="button" disabled={busy || connection.status !== "connected"}
           onClick={() => void run(async () => {
@@ -229,6 +233,9 @@ export default function Mailboxes() {
             await sync();
             setMessage("Disconnected locally. Provider grant revocation is a separate step.");
           })}>Disconnect</button>
+        </div>
+        {connection.status === "connected" && <Monitoring id={connection.id} csrf={session.csrf}
+          research={!!session.research} request={mailbox} />}
       </div>)}
       {current && messages && (messages.length === 0 ? <p role="status">Inbox preview is empty.</p> :
         <fieldset disabled={busy}>

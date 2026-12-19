@@ -97,3 +97,30 @@ Python/FastAPI and TypeScript/React are viable. SQLAlchemy/Alembic fit relationa
 ## Research and future scaling
 
 Version every parser, feature schema, model, calibration, fusion policy and threat feed. Store reproducible experiment manifests separately from production secrets and evidence. Promote components independently inside the monolith; extract services only after measured scaling, isolation, regulatory or team constraints support it.
+
+
+## Implemented Phase 07 local monitoring
+
+The Windows host monitor polls Inbox cursors independently of FastAPI and React. An optional IMAP IDLE or subscribed provider hint can schedule earlier reconciliation. PostgreSQL commits a provider page's encrypted message references and queue work before committing its covered cursor. A bounded dispatcher relays committed work IDs through Redis to the separate Linux Celery worker. Workers reacquire through the original read-only connector, preserve Phase 06 content identities, and persist results. The owner-authenticated WebSocket reads committed event rows and sends a bounded replay after reconnect. The live stream does not depend on Redis notifications.
+
+```mermaid
+sequenceDiagram
+    participant P as Mail provider
+    participant M as Host monitor
+    participant DB as PostgreSQL
+    participant Q as Redis and Celery
+    participant W as Linux worker
+    participant API as FastAPI
+    participant UI as React
+    M->>P: Reconcile authorized Inbox from checkpoint
+    M->>DB: Commit references and discovered checkpoint
+    M->>Q: Publish durable job ID and lease
+    Q->>W: Deliver JSON reference
+    W->>P: Read bounded MIME
+    W->>DB: Commit acquisition, advisory result and event
+    UI->>API: Owner session and replay cursor
+    API->>DB: Read committed events in owner scope
+    API-->>UI: Send status and sanitized event summaries
+```
+
+Phase 07 retains raw bytes only during acquisition and analysis. See [coverage, transport selection and local operations](PHASE_07_MONITORING_SETUP.md).

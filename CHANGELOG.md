@@ -29,3 +29,10 @@ All notable project changes are recorded here.
 ## Phase 00 — Master blueprint
 
 - Established documentation blueprint, architecture, security model, research strategy, API and data concepts, connector design, roadmap and persistent agent instructions.
+
+
+## Phase 07 local monitoring
+
+- Added explicit monitoring controls, provider reconciliation, durable leased work, separate Linux acquisition worker and owner-scoped event replay.
+- Added optional Gmail Pub/Sub, Microsoft Graph basic webhook, IMAP IDLE assistance, and pinned CPU research inference.
+- Added [monitoring setup](docs/PHASE_07_MONITORING_SETUP.md) and [validation evidence](docs/PHASE_07_REPORT.md).

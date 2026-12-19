@@ -46,12 +46,47 @@ class ImapFile(Strict):
     mode: Literal["oauth_access_token", "app_password"]
 
 
+class GmailNotifications(Strict):
+    topic: str = Field(
+        pattern=r"^projects/[a-z][a-z0-9-]{4,29}/topics/[A-Za-z][A-Za-z0-9_.-]{2,127}$"
+    )
+    subscription: str = Field(
+        pattern=r"^projects/[a-z][a-z0-9-]{4,29}/subscriptions/[A-Za-z][A-Za-z0-9_.-]{2,127}$"
+    )
+    service_account_file: str
+
+    @model_validator(mode="after")
+    def same_project(self) -> "GmailNotifications":
+        if self.topic.split("/")[1] != self.subscription.split("/")[1]:
+            raise ValueError("Use one approved Pub/Sub project")
+        return self
+
+
+class GraphNotifications(Strict):
+    url: str = Field(max_length=512)
+
+    @field_validator("url")
+    @classmethod
+    def trusted_https(cls, url: str) -> str:
+        parts = urlsplit(url)
+        if (
+            parts.scheme != "https" or not parts.hostname
+            or not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", parts.hostname)
+            or parts.hostname.endswith(".localhost") or parts.netloc != parts.hostname
+            or parts.path != "/api/v1/provider-notifications/graph" or parts.query or parts.fragment
+        ):
+            raise ValueError("Set the approved HTTPS Graph notification endpoint")
+        return url
+
+
 class PrivateSettings(Strict):
     origin: str = "http://localhost:5174"
     callback_origin: str = "http://localhost:8001"
     owners: dict[str, SecretStr]
     gmail: OAuth | None = None
     graph: Microsoft | None = None
+    gmail_notifications: GmailNotifications | None = None
+    graph_notifications: GraphNotifications | None = None
     imap: dict[str, ImapFile] = Field(default_factory=dict)
     max_mime: int = Field(default=1048576, ge=1024, le=1048576)
     research_enabled: bool = False
@@ -92,6 +127,10 @@ class PrivateSettings(Strict):
 
     @model_validator(mode="after")
     def same_browser_site(self) -> "PrivateSettings":
+        if (self.gmail_notifications and self.gmail is None) or (
+            self.graph_notifications and self.graph is None
+        ):
+            raise ValueError("Configure the corresponding OAuth provider first")
         browser = urlsplit(self.origin)
         callback = urlsplit(self.callback_origin)
         if browser.hostname != callback.hostname or browser.scheme != callback.scheme:

@@ -197,5 +197,5 @@ def acquire(request: Request, cid: ConnectionId, body: Fetch) -> Secret:
 @router.post("/{cid}/disconnect")
 def disconnect(request: Request, cid: ConnectionId) -> Secret:
     svc, owner = acting(request, mutate=True)
-    svc.disconnect(owner, cid)
-    return {"status": "disconnected", "revocation": "local_only"}
+    cleanup = svc.disconnect(owner, cid)
+    return {"status": "disconnected", "revocation": "local_only", "subscription": cleanup}

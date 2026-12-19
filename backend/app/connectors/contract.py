@@ -34,6 +34,8 @@ class MessageRef:
     key: str
     received: str | None = None
     unread: bool | None = None
+    not_before: float | None = None
+    inbox_only: bool = False
 
 
 @dataclass(frozen=True, slots=True)

@@ -1,0 +1,42 @@
+# Mount only the approved, hash-pinned inference files.
+services:
+  monitoring-worker:
+    build:
+      target: research
+    volumes:
+      - type: bind
+        source: ./datasets/raw/suffixes.dat
+        target: /app/datasets/raw/suffixes.dat
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./datasets/private/phase045b/experiments/weak-v1/lock.json
+        target: /app/datasets/private/phase045b/experiments/weak-v1/lock.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./datasets/private/phase045b/experiments/weak-v1/content.json
+        target: /app/datasets/private/phase045b/experiments/weak-v1/content.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./datasets/private/phase045b/experiments/weak-v1/fusion.json
+        target: /app/datasets/private/phase045b/experiments/weak-v1/fusion.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./models/url/phi-v1/lock.json
+        target: /app/models/url/phi-v1/lock.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./models/url/phi-v1/bundle.json
+        target: /app/models/url/phi-v1/bundle.json
+        read_only: true
+        bind:
+          create_host_path: false

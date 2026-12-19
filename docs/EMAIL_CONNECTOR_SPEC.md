@@ -34,3 +34,14 @@ Use authorization code with state and PKCE where provider supports it; exact cli
 ## Compatibility promise
 
 “Universal” means a stable interface and adapters, not guaranteed connectivity. Supported provider/account/client versions and limitations are part of the compatibility matrix and verified against live provider docs/configuration in integration phases. Do not connect an account without explicit owner authorization.
+
+
+## Phase 07 implementation and coverage
+
+| Provider | Default transport | Coverage and recovery |
+|---|---|---|
+| Gmail | Inbox history from a current profile `historyId` | Message additions and Inbox label arrivals. Fetch still requires Inbox membership. Expired history triggers a bounded recent current-Inbox search and marks a coverage gap. Optional watch and Pub/Sub pull speed up reconciliation. |
+| Microsoft Graph | Inbox-scoped created-message delta with immutable IDs | The final initial delta page establishes the baseline. Validate canonical Inbox links on the Graph service and ignore removed entries. Expired delta triggers a bounded current-folder pass and preserves a visible gap. Optional HTTPS basic notifications wake delta sync. |
+| IMAP | UID and UIDVALIDITY reconciliation over TLS | READONLY Inbox selection and BODY.PEEK. The UIDNEXT baseline excludes older UIDs. Empty ranges produce no fetch. IDLE wakes polling when advertised. UIDVALIDITY reset creates a new namespace and reports a gap. |
+
+The monitor processes new provider Inbox arrivals relative to its committed baseline. Retries cannot reacquire a message that was removed before raw bytes were retrieved. Recovery bounds and live verification are recorded in the [Phase 07 report](PHASE_07_REPORT.md). The earlier Phase 06 preview remains deliberately small and is independent of monitoring.

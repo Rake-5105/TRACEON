@@ -18,8 +18,9 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Connection, RowMapping
 
 from app.features import VERSION, parse_message
+from app.monitoring.schema import monitors
 
-from .contract import Adapter, ConnectionState, Identity, MessageRef, Secret, Unavailable
+from .contract import Acquired, Adapter, ConnectionState, Identity, MessageRef, Secret, Unavailable
 from .private import PrivateSettings, Vault, digest
 from .schema import acquisitions, connections, flows, selections, sessions
 
@@ -268,6 +269,15 @@ class Mailboxes:
                 .where(connections.c.id == cid)
                 .values(status="connected", generation=generation, cooldown=0, secret=sealed)
             )
+            if (
+                conn.execute(
+                    select(monitors.c.connection).where(monitors.c.connection == cid)
+                ).scalar_one_or_none()
+                is not None
+            ):
+                from app.monitoring.service import stop_connection
+
+                stop_connection(conn, cid, "disconnected")
             conn.execute(delete(selections).where(selections.c.connection == cid))
             return cid
 
@@ -315,9 +325,13 @@ class Mailboxes:
                 ).mappings()
             ]
 
-    def disconnect(self, owner: Owner, cid: str) -> None:
+    def disconnect(self, owner: Owner, cid: str) -> str:
+        from app.monitoring.notifications import capture_cleanup, request_json
+
         with self.db.begin() as conn:
+            self.alive(conn, owner)
             row = self.connection(conn, owner, cid, locked=True)
+            cleanup = capture_cleanup(self, conn, row)
             conn.execute(
                 update(connections)
                 .where(connections.c.id == cid)
@@ -325,26 +339,46 @@ class Mailboxes:
                     generation=row["generation"] + 1, secret=None, cooldown=0, status="disconnected"
                 )
             )
+            from app.monitoring.service import stop_connection
+
+            stop_connection(conn, cid, "disconnected")
             conn.execute(delete(selections).where(selections.c.connection == cid))
             conn.execute(
                 delete(flows).where(flows.c.sid == owner.sid, flows.c.provider == row["provider"])
             )
+        if cleanup:
+            try:
+                request_json(*cleanup)
+            except Unavailable as error:
+                return (
+                    "subscription_expired"
+                    if error.code == "subscription_expired"
+                    else ("subscription_cleanup_unverified")
+                )
+            return "subscription_cancelled"
+        return "not_configured"
 
-    def invalidate(self, owner: Owner, cid: str, generation: int, error: Unavailable) -> None:
+    def invalidate(self, owner: Owner | str, cid: str, generation: int, error: Unavailable) -> None:
+        name = owner.name if isinstance(owner, Owner) else owner
         with self.db.begin() as conn:
             predicate = (
                 (connections.c.id == cid)
-                & (connections.c.owner == owner.name)
+                & (connections.c.owner == name)
                 & (connections.c.generation == generation)
                 & (connections.c.status == "connected")
             )
-            if error.code == "reauthorization_required":
+            if error.code in {"reauthorization_required", "provider_permission_denied"}:
                 result = conn.execute(
                     update(connections)
                     .where(predicate)
-                    .values(status=error.code, secret=None, generation=generation + 1)
+                    .values(
+                        status="reauthorization_required", secret=None, generation=generation + 1
+                    )
                 )
                 if result.rowcount:
+                    from app.monitoring.service import stop_connection
+
+                    stop_connection(conn, cid, "reauthorization_required")
                     conn.execute(delete(selections).where(selections.c.connection == cid))
             if error.retry:
                 conn.execute(
@@ -353,7 +387,15 @@ class Mailboxes:
                     .values(cooldown=min(int(time.time()) + error.retry, 2**62))
                 )
 
-    def credentials(self, owner: Owner, cid: str) -> tuple[Adapter, Secret, int]:
+    def credentials(
+        self,
+        owner: Owner | str,
+        cid: str,
+        guard: Callable[[Connection, RowMapping], None] | None = None,
+    ) -> tuple[Adapter, Secret, int]:
+        name = owner.name if isinstance(owner, Owner) else owner
+        if name not in self.config.owners or (isinstance(owner, str) and guard is None):
+            raise Unavailable("owner_login_required", 401)
         busy = self.local_refresh[int(cid[:8], 16) % len(self.local_refresh)]
         if not busy.acquire(timeout=15):
             raise Unavailable("provider_busy", 429, 2)
@@ -366,16 +408,34 @@ class Mailboxes:
                     ).scalar_one()
                     if not got:
                         raise Unavailable("provider_busy", 429, 2)
-                self.alive(conn, owner)
-                row = self.connection(conn, owner, cid)
+                if isinstance(owner, Owner):
+                    self.alive(conn, owner)
+                row = (
+                    conn.execute(
+                        select(connections).where(
+                            connections.c.id == cid,
+                            connections.c.owner == name,
+                        )
+                    )
+                    .mappings()
+                    .first()
+                )
+                if row is None:
+                    raise Unavailable("mailbox_not_found", 404)
                 self.check(row)
+                if guard is not None:
+                    guard(conn, row)
                 generation = row["generation"]
                 now = time.time()
                 if row["cooldown"] > now:
                     raise Unavailable("provider_throttled", 429, int(row["cooldown"] - now) + 1)
-                binding = self.binding(owner.name, cid, generation)
+                binding = self.binding(name, cid, generation)
                 secret = self.vault.open("connection", binding, row["secret"])
                 adapter = self.adapter(row["provider"])
+                if row["provider"] == "imap":
+                    profile = self.config.imap.get(secret.get("profile", ""))
+                    if profile is None or profile.owner != name:
+                        raise Unavailable("provider_permission_denied", 403)
                 if secret.get("expiry", now + 3600) > now + 60:
                     return adapter, secret, generation
                 try:
@@ -383,12 +443,13 @@ class Mailboxes:
                 except Unavailable as error:
                     self.invalidate(owner, cid, generation, error)
                     raise
-                self.alive(conn, owner)
+                if isinstance(owner, Owner):
+                    self.alive(conn, owner)
                 result = conn.execute(
                     update(connections)
                     .where(
                         connections.c.id == cid,
-                        connections.c.owner == owner.name,
+                        connections.c.owner == name,
                         connections.c.generation == generation,
                         connections.c.status == "connected",
                     )
@@ -472,6 +533,61 @@ class Mailboxes:
             raise
         acquired_at = utc()
         acquisition_ms = (time.perf_counter() - fetched) * 1000
+        parsed, sha, parse_ms = self.inspect_message(message)
+        analysis: Secret = {"status": "disabled" if not score else "unavailable"}
+        inference_ms = None
+        with self.db.begin() as conn:
+            self.alive(conn, owner)
+            self.check(self.connection(conn, owner, cid, locked=True), generation)
+            acquisition, created = self.save_acquisition(
+                conn,
+                cid,
+                reference,
+                message,
+                sha,
+                acquired_at,
+            )
+            if score:
+                from app.monitoring.processing import research
+                from app.monitoring.service import RESEARCH_VERSION, VERDICTS
+
+                verdict, summary, inference_ms, _ = research(
+                    conn,
+                    self,
+                    acquisition,
+                    message.mime,
+                    automatic=False,
+                )
+                if verdict in VERDICTS:
+                    analysis = {
+                        "status": "experimental",
+                        "prediction": dict(
+                            summary,
+                            state=verdict,
+                            run=RESEARCH_VERSION,
+                            production_eligible=False,
+                        ),
+                    }
+                else:
+                    analysis = {"status": "unavailable", "reason": verdict}
+        return dict(
+            privacy_mode="transient_test",
+            duplicate=not created,
+            representation=message.representation,
+            provider_time=message.received,
+            acquired_at=acquired_at,
+            byte_count=len(message.mime),
+            parser_version=VERSION,
+            parsing=parsed,
+            analysis=analysis,
+            timing_ms=dict(
+                acquisition=round(acquisition_ms, 2),
+                parsing=round(parse_ms, 2),
+                inference=round(inference_ms, 2) if inference_ms is not None else None,
+            ),
+        )
+
+    def inspect_message(self, message: Acquired) -> tuple[Secret, str, float]:
         if not message.mime or len(message.mime) > self.config.max_mime:
             raise Unavailable(
                 "message_too_large" if message.mime else "invalid_mime",
@@ -484,54 +600,46 @@ class Mailboxes:
         except (ValueError, TypeError, IndexError, RecursionError):
             raise Unavailable("invalid_mime", 422) from None
         parse_ms = (time.perf_counter() - parsed_at) * 1000
-        analysis: Secret = {"status": "disabled" if not score else "unavailable"}
-        inference_ms = None
-        if score and self.analyse is not None:
-            started = time.perf_counter()
-            analysis = self.analyse(message.mime)
-            inference_ms = (time.perf_counter() - started) * 1000
-        with self.db.begin() as conn:
-            self.alive(conn, owner)
-            self.check(self.connection(conn, owner, cid, locked=True), generation)
-            record = dict(
-                connection=cid,
-                message_key=digest(reference.key),
-                digest=sha,
-                acquired_at=acquired_at,
-                provider_time=message.received,
-                parser_version=VERSION,
-                representation=message.representation,
-                byte_count=len(message.mime),
-            )
-            stmt = self.insert_unique(conn, acquisitions).values(id=uuid.uuid4().hex, **record)
-            created = (
-                conn.execute(
-                    stmt.on_conflict_do_nothing(
-                        index_elements=["connection", "message_key", "digest"]
-                    ).returning(acquisitions.c.id)
-                ).scalar_one_or_none()
-                is not None
-            )
-        return dict(
-            privacy_mode="transient_test",
-            duplicate=not created,
-            representation=message.representation,
-            provider_time=message.received,
-            acquired_at=acquired_at,
-            byte_count=len(message.mime),
-            parser_version=VERSION,
-            parsing=dict(
+        return (
+            dict(
                 has_subject=bool(parsed.subject),
                 has_text=bool(parsed.body),
                 link_count=len(parsed.links) if parsed.links is not None else None,
             ),
-            analysis=analysis,
-            timing_ms=dict(
-                acquisition=round(acquisition_ms, 2),
-                parsing=round(parse_ms, 2),
-                inference=round(inference_ms, 2) if inference_ms is not None else None,
-            ),
+            sha,
+            parse_ms,
         )
+
+    def save_acquisition(
+        self,
+        conn: Connection,
+        cid: str,
+        reference: MessageRef,
+        message: Acquired,
+        sha: str,
+        acquired_at: str,
+    ) -> tuple[str, bool]:
+        record = dict(
+            connection=cid,
+            message_key=digest(reference.key),
+            digest=sha,
+            acquired_at=acquired_at,
+            provider_time=message.received,
+            parser_version=VERSION,
+            representation=message.representation,
+            byte_count=len(message.mime),
+        )
+        stmt = self.insert_unique(conn, acquisitions).values(id=uuid.uuid4().hex, **record)
+        keys = ["connection", "message_key", "digest"]
+        created = conn.execute(
+            stmt.on_conflict_do_nothing(index_elements=keys).returning(acquisitions.c.id)
+        ).scalar_one_or_none()
+        if created is not None:
+            return str(created), True
+        existing: str = conn.execute(
+            select(acquisitions.c.id).where(*(acquisitions.c[key] == record[key] for key in keys))
+        ).scalar_one()
+        return str(existing), False
 
 
 def csrf_matches(owner: Owner, value: str | None) -> bool:

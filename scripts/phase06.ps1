@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('install','init','migrate','api','frontend','tests','integration','health','config')]
+    [Parameter(Mandatory)][ValidateSet('install','init','migrate','api','frontend','tests','integration','health','config','monitor')]
     [string]$Action,
     [ValidatePattern('^[a-z][a-z0-9_-]{2,63}$')][string]$Owner = 'local-owner'
 )
@@ -80,10 +80,16 @@ try {
             Write-Output (Join-Path $private 'connectors.json')
         } else {
             $env:MAILBOX_PRIVATE_DIR = $private
-            & $python -B -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --no-access-log --no-proxy-headers
+            if ($Action -eq 'monitor') {
+                & $python -B -c 'import runpy; from dotenv import load_dotenv; load_dotenv("../.env"); runpy.run_module("app.monitoring.runner", run_name="__main__")'
+            } else {
+                & $python -B -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --no-access-log --no-proxy-headers --ws-max-size 4096 --ws-max-queue 4
+            }
         }
     }
-    if ($LASTEXITCODE -ne 0) { throw "Phase 06 command failed ($Action)." }
+    if ($Action -ne 'config' -and $LASTEXITCODE -ne 0) {
+        throw "Phase 06 command failed ($Action)."
+    }
 } finally {
     $env:MAILBOX_PRIVATE_DIR = $oldPrivate
     $env:UV_CACHE_DIR = $oldCache

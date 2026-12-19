@@ -1,8 +1,8 @@
 # TRACEON — AI-Powered Email Threat Detection, GeoLocation and Forensic Intelligence Platform
 
-TRACEON is a cybersecurity research and development project for authorized email threat analysis. The current implementation includes a local FastAPI and React application, a shared EML parser, read-only mailbox acquisition, and opt-in offline classification experiments.
+TRACEON is a cybersecurity research and development project for authorized email threat analysis. The current implementation includes a local FastAPI and React application, a shared EML parser, read-only mailbox acquisition, background Inbox monitoring, and opt-in classification experiments.
 
-Gmail consent and single-message acquisition have been tested with a dedicated account. Microsoft Graph and generic IMAP have fixture coverage. The remaining Gmail lifecycle checks are recorded in the [Phase 06 report](docs/PHASE_06_REPORT.md). Continuous monitoring, geolocation and operational response are roadmap items. Experimental classifiers remain research-only.
+Gmail consent and single-message acquisition have been tested with a dedicated account. Microsoft Graph and generic IMAP have fixture coverage. The remaining Gmail lifecycle checks are recorded in the [Phase 06 report](docs/PHASE_06_REPORT.md). Phase 07 monitoring passed local integration with provider-shaped fixtures. The live provider gate is pending. Geolocation and operational response remain roadmap items. Experimental classifiers remain research-only.
 
 ## Project design
 
@@ -23,7 +23,7 @@ See [progress](docs/PROGRESS.md) and [test results](docs/TEST_RESULTS.md) for cu
 
 ## Local mailbox acquisition
 
-Follow the [Phase 06 provider setup guide](docs/PHASE_06_PROVIDER_SETUP.md) to configure a dedicated test mailbox. The interface lists a bounded inbox preview and acquires one selected message at a time. Gmail, Graph and IMAP settings belong in protected local configuration.
+Follow the [Phase 06 provider setup guide](docs/PHASE_06_PROVIDER_SETUP.md) to configure a dedicated test mailbox. The interface lists a bounded inbox preview and acquires one selected message at a time. Gmail, Graph and IMAP settings belong in protected local configuration. For monitoring, use the [Phase 07 setup guide](docs/PHASE_07_MONITORING_SETUP.md) and [validation report](docs/PHASE_07_REPORT.md). The host monitor and Linux worker can run with the browser closed.
 
 ## Offline research
 

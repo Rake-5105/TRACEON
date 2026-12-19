@@ -10,6 +10,7 @@ dependencies = [
     "httpx>=0.28,<1",
     "msal>=1.40,<2",
     "pyjwt[crypto]>=2.10,<3",
+    "websockets>=15,<17",
 ]
 
 [tool.uv]

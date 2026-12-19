@@ -1,0 +1,502 @@
+"""Optional authenticated provider hints with independent cursor reconciliation."""
+
+import base64
+import hmac
+import json
+import logging
+import re
+import secrets
+import time
+from contextlib import suppress
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from threading import Event
+from typing import Any
+
+import httpx
+import requests
+from google.auth.transport.requests import Request
+from google.oauth2 import service_account
+from sqlalchemy import Connection, delete, insert, select, text, update
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.connectors.contract import Secret, Unavailable, iso, valid_token
+from app.connectors.gmail import Gmail
+from app.connectors.graph import Graph, graph_id
+from app.connectors.http import bounded_body, retry_after
+from app.connectors.private import digest, plainfile
+from app.connectors.schema import connections
+from app.connectors.store import Mailboxes
+from app.monitoring.discovery import GMAIL_USER, history_id, provider_list
+from app.monitoring.schema import hints, monitors, subscriptions
+from app.monitoring.service import TRANSPORT, Monitoring, monitor_row, running, work_scope
+
+logger = logging.getLogger(__name__)
+PUBSUB = "https://pubsub.googleapis.com/v1"
+GRAPH_SUBS = "https://graph.microsoft.com/v1.0/subscriptions"
+GRAPH_RESOURCE = "me/mailFolders('inbox')/messages"
+
+
+def request_json(method: str, url: str, token: str, fields: Secret | None = None) -> Secret:
+    try:
+        with (
+            httpx.Client(timeout=httpx.Timeout(9, connect=4), trust_env=False) as client,
+            client.stream(
+                method,
+                url,
+                json=fields,
+                follow_redirects=False,
+                headers={
+                    "Authorization": "Bearer " + valid_token(token),
+                    "Accept-Encoding": "identity",
+                },
+            ) as response,
+        ):
+            if response.status_code == 429 or (
+                response.status_code == 503 and "Retry-After" in response.headers
+            ):
+                raise Unavailable(
+                    "notifications_throttled",
+                    429,
+                    retry_after(response.headers.get("Retry-After", "")),
+                )
+            if response.status_code in (404, 410):
+                raise Unavailable("subscription_expired", 409)
+            if response.status_code not in (200, 201, 202, 204):
+                raise Unavailable("notifications_unavailable", 503)
+            data = bounded_body(response, 65536, time.monotonic() + 12)
+        value = json.loads(data) if data else {}
+    except (httpx.HTTPError, ValueError, RecursionError):
+        raise Unavailable("notifications_unavailable", 503) from None
+    if not isinstance(value, dict):
+        raise Unavailable("invalid_provider_response")
+    return value
+
+
+def record_hint(
+    svc: Mailboxes,
+    conn: Connection,
+    cid: str,
+    generation: int,
+    event_id: str,
+    payload: Secret,
+) -> None:
+    row = running(conn, cid, generation)
+    key = digest(event_id)
+    outcome = conn.execute(
+        svc.insert_unique(conn, hints)
+        .values(
+            connection=cid,
+            generation=generation,
+            event_key=key,
+            observed_at=time.time(),
+            payload=svc.vault.seal("monitor_hint", f"{cid}:{generation}:{key}", payload),
+        )
+        .on_conflict_do_nothing(index_elements=["connection", "generation", "event_key"])
+    )
+    if outcome.rowcount and row["state"] not in {"throttled", "reconnecting"}:
+        conn.execute(
+            update(monitors)
+            .where(monitors.c.connection == cid)
+            .values(
+                next_sync=min(row["next_sync"], time.time()),
+            )
+        )
+
+
+def subscription(conn: Connection, cid: str) -> Any:
+    return (
+        conn.execute(select(subscriptions).where(subscriptions.c.connection == cid))
+        .mappings()
+        .first()
+    )
+
+
+def save_subscription(
+    svc: Mailboxes,
+    conn: Connection,
+    cid: str,
+    generation: int,
+    provider: str,
+    expiry: float,
+    renewal: float,
+    data: Secret,
+) -> None:
+    values = dict(
+        generation=generation,
+        provider=provider,
+        expiry=expiry,
+        renewal=renewal,
+        key=digest(data["id"]) if data.get("id") else None,
+        payload=svc.vault.seal("monitor_subscription", f"{cid}:{generation}", data),
+    )
+    conn.execute(delete(subscriptions).where(subscriptions.c.connection == cid))
+    conn.execute(insert(subscriptions).values(connection=cid, **values))
+
+
+class PubSub:
+    def __init__(self, path: Path):
+        info = json.loads(path.read_bytes())
+        if (
+            not isinstance(info, dict)
+            or info.get("type") != "service_account"
+            or info.get("token_uri") != "https://oauth2.googleapis.com/token"
+        ):
+            raise ValueError("Expected local Google service account credentials")
+        self.credential = service_account.Credentials.from_service_account_info(  # type: ignore[no-untyped-call]
+            info,
+            scopes=["https://www.googleapis.com/auth/pubsub"],
+        )
+
+    def token(self) -> str:
+        if not self.credential.valid:
+            with requests.Session() as network:
+                network.trust_env = False
+
+                class BoundedRequest(Request):
+                    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+                        kwargs.update(timeout=8, allow_redirects=False)
+                        return super().__call__(*args, **kwargs)  # type: ignore[no-untyped-call]
+
+                self.credential.refresh(BoundedRequest(session=network))
+        return valid_token(self.credential.token)
+
+
+def gmail_notifications(
+    svc: Mailboxes,
+    cid: str,
+    generation: int,
+    adapter: Gmail,
+    token: str,
+    pubsub: PubSub,
+) -> None:
+    config = svc.config.gmail_notifications
+    if config is None:
+        return
+    now = time.time()
+    with svc.db.begin() as conn:
+        work_scope(conn, cid, generation)
+        running(conn, cid, generation)
+        stored = subscription(conn, cid)
+        if stored is None or stored["generation"] != generation or stored["renewal"] <= now:
+            profile = adapter.http.json(
+                f"{GMAIL_USER}/profile",
+                token,
+                params={"fields": "emailAddress"},
+            )
+            email = profile.get("emailAddress")
+            if not isinstance(email, str) or not 1 <= len(email) <= 254 or "@" not in email:
+                raise Unavailable("invalid_provider_response")
+            response = request_json(
+                "POST",
+                f"{GMAIL_USER}/watch",
+                token,
+                {
+                    "topicName": config.topic,
+                    "labelIds": ["INBOX"],
+                    "labelFilterBehavior": "include",
+                },
+            )
+            expiry = str(response.get("expiration", ""))
+            if not re.fullmatch(r"[0-9]{1,15}", expiry) or float(expiry) / 1000 <= now:
+                raise Unavailable("invalid_provider_response")
+            expires_at = float(expiry) / 1000
+            save_subscription(
+                svc,
+                conn,
+                cid,
+                generation,
+                "gmail",
+                expires_at,
+                min(now + 86400, expires_at - 600),
+                {"email": digest(email.casefold())},
+            )
+            record_hint(
+                svc,
+                conn,
+                cid,
+                generation,
+                "watch:" + expiry,
+                {"history": history_id(response.get("historyId"))},
+            )
+            expected = digest(email.casefold())
+        else:
+            expected = svc.vault.open(
+                "monitor_subscription",
+                f"{cid}:{generation}",
+                stored["payload"],
+            )["email"]
+    url = f"{PUBSUB}/{config.subscription}"
+    access = pubsub.token()
+    data = request_json("POST", url + ":pull", access, {"maxMessages": 10})
+    acknowledgements = []
+    with svc.db.begin() as conn:
+        work_scope(conn, cid, generation)
+        running(conn, cid, generation)
+        for item in provider_list(data.get("receivedMessages", []), 10):
+            message = item.get("message")
+            ack = item.get("ackId")
+            if (
+                not isinstance(message, dict)
+                or not isinstance(ack, str)
+                or not 1 <= len(ack) <= 4096
+            ):
+                continue
+            try:
+                raw = message.get("data")
+                if not isinstance(raw, str) or len(raw) > 4096:
+                    continue
+                hint = json.loads(base64.b64decode(raw, validate=True))
+                if not isinstance(hint, dict) or not isinstance(hint.get("emailAddress"), str):
+                    continue
+                if not hmac.compare_digest(digest(hint["emailAddress"].casefold()), expected):
+                    continue
+                key = message.get("messageId")
+                if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", key):
+                    continue
+                observed = history_id(str(hint.get("historyId")))
+            except (Unavailable, TypeError, ValueError, RecursionError):
+                continue
+            record_hint(svc, conn, cid, generation, f"pubsub:{key}", {"history": observed})
+            acknowledgements.append(ack)
+        conn.execute(
+            update(monitors).where(monitors.c.connection == cid).values(transport="gmail_pubsub")
+        )
+    if acknowledgements:
+        # This is downstream of the database commit, including on delivery replay.
+        request_json("POST", url + ":acknowledge", access, {"ackIds": acknowledgements})
+
+
+def graph_subscription(svc: Mailboxes, cid: str, generation: int, token: str) -> None:
+    config = svc.config.graph_notifications
+    if config is None:
+        return
+    now = time.time()
+    with svc.db.begin() as conn:
+        work_scope(conn, cid, generation)
+        running(conn, cid, generation)
+        stored = subscription(conn, cid)
+        previous = None
+        if stored and stored["generation"] == generation:
+            previous = svc.vault.open(
+                "monitor_subscription",
+                f"{cid}:{generation}",
+                stored["payload"],
+            )
+            if stored["renewal"] > now:
+                return
+        expires = (datetime.now(UTC) + timedelta(days=2)).isoformat()
+        if previous:
+            try:
+                result = request_json(
+                    "PATCH",
+                    f"{GRAPH_SUBS}/{graph_id(previous['id'])}",
+                    token,
+                    {"expirationDateTime": expires},
+                )
+                selected = previous
+            except Unavailable as error:
+                if error.code != "subscription_expired":
+                    raise
+                previous = None
+        if not previous:
+            state = secrets.token_urlsafe(32)
+            result = request_json(
+                "POST",
+                GRAPH_SUBS,
+                token,
+                {
+                    "changeType": "created",
+                    "notificationUrl": config.url,
+                    "lifecycleNotificationUrl": config.url,
+                    "resource": GRAPH_RESOURCE,
+                    "expirationDateTime": expires,
+                    "clientState": state,
+                },
+            )
+            selected = {"id": graph_id(result.get("id")), "client_state": state}
+        pu = iso(result.get("expirationDateTime"))
+        expiry = datetime.fromisoformat(pu).timestamp() if pu else 0
+        if expiry <= now:
+            raise Unavailable("invalid_provider_response")
+        save_subscription(
+            svc, conn, cid, generation, "graph", expiry, min(now + 86400, expiry - 600), selected
+        )
+        conn.execute(
+            update(monitors).where(monitors.c.connection == cid).values(transport="graph_webhook")
+        )
+
+
+def graph_deliver(svc: Mailboxes, batch: Secret) -> None:
+    entries = provider_list(batch.get("value"), 50)
+    with svc.db.begin() as conn:
+        for entry in entries:
+            sub_id = graph_id(entry.get("subscriptionId"))
+            state, tenant, resource = (
+                entry.get(k) for k in ("clientState", "tenantId", "resource")
+            )
+            if not isinstance(state, str) or not isinstance(tenant, str) or len(state) > 128:
+                raise Unavailable("notification_denied", 403)
+            stored = (
+                conn.execute(
+                    select(subscriptions).where(
+                        subscriptions.c.key == digest(sub_id),
+                        subscriptions.c.provider == "graph",
+                        subscriptions.c.expiry > time.time(),
+                    )
+                )
+                .mappings()
+                .first()
+            )
+            if stored is None:
+                raise Unavailable("notification_denied", 403)
+            cid, generation = stored["connection"], stored["generation"]
+            mailbox = work_scope(conn, cid, generation)
+            saved = svc.vault.open("monitor_subscription", f"{cid}:{generation}", stored["payload"])
+            if (
+                mailbox["provider"] != "graph"
+                or mailbox["tenant"] != digest(tenant.casefold())
+                or not hmac.compare_digest(state.encode(), saved["client_state"].encode())
+            ):
+                raise Unavailable("notification_denied", 403)
+            lifecycle = entry.get("lifecycleEvent")
+            if lifecycle in {"missed", "subscriptionRemoved", "reauthorizationRequired"}:
+                record_hint(
+                    svc,
+                    conn,
+                    cid,
+                    generation,
+                    f"{sub_id}:{lifecycle}",
+                    {
+                        "lifecycle": lifecycle,
+                    },
+                )
+                conn.execute(
+                    update(subscriptions).where(subscriptions.c.connection == cid).values(renewal=0)
+                )
+                continue
+            if not isinstance(resource, str) or len(resource) > 2048:
+                raise Unavailable("notification_denied", 403)
+            match = re.fullmatch(
+                r"users/([0-9a-f-]{36})/(?:mailfolders/[^/]{1,1024}/)?messages/[^/]{1,1024}",
+                resource.casefold(),
+            )
+            if (
+                match is None
+                or mailbox["account"] != digest(match[1])
+                or (entry.get("changeType") != "created")
+            ):
+                raise Unavailable("notification_denied", 403)
+            key = entry.get("id")
+            if not isinstance(key, str) or not 1 <= len(key) <= 128:
+                key = digest(resource)
+            record_hint(svc, conn, cid, generation, f"{sub_id}:{key}", {"change": "created"})
+
+
+def capture_cleanup(svc: Mailboxes, conn: Connection, row: Any) -> tuple[str, str, str] | None:
+    stored = subscription(conn, row["id"])
+    if stored is None or not row["secret"] or stored["generation"] != row["generation"]:
+        return None
+    try:
+        token = svc.vault.open(
+            "connection",
+            svc.binding(row["owner"], row["id"], row["generation"]),
+            row["secret"],
+        )["access"]
+        state = svc.vault.open(
+            "monitor_subscription",
+            f"{row['id']}:{row['generation']}",
+            stored["payload"],
+        )
+        if stored["provider"] == "gmail":
+            return "POST", f"{GMAIL_USER}/stop", token
+        return "DELETE", f"{GRAPH_SUBS}/{graph_id(state['id'])}", token
+    except (Unavailable, KeyError):
+        return None
+
+
+def watch_notifications(monitor: Monitoring, stop: Event, directory: Path) -> None:
+    svc = monitor.svc
+    pubsub = None
+    pause = max(5, monitor.polling)
+    config = svc.config.gmail_notifications
+    if config is not None:
+        try:
+            pubsub = PubSub(plainfile(directory, config.service_account_file))
+        except (OSError, ValueError):
+            logger.warning("monitor_pubsub_configuration_unavailable")
+    if pubsub is None and svc.config.graph_notifications is None:
+        return
+    while not stop.is_set():
+        backoff = pause
+        row = None
+        try:
+            with svc.db.connect() as conn:
+                row = (
+                    conn.execute(
+                        select(monitors, connections.c.owner, connections.c.provider)
+                        .join(
+                            connections,
+                            connections.c.id == monitors.c.connection,
+                        )
+                        .where(
+                            monitors.c.enabled,
+                            monitors.c.baseline.is_not(None),
+                            connections.c.status == "connected",
+                            connections.c.generation == monitors.c.generation,
+                        )
+                    )
+                    .mappings()
+                    .first()
+                )
+            if row is not None:
+                cid, generation = row["connection"], row["generation"]
+
+                def guard(
+                    conn: Connection,
+                    mailbox: Any,
+                    cid: str = cid,
+                    generation: int = generation,
+                ) -> None:
+                    svc.check(mailbox, generation)
+                    active = monitor_row(conn, cid)
+                    if not active or not active["enabled"] or active["generation"] != generation:
+                        raise Unavailable("monitor_inactive", 409)
+
+                if (row["provider"] == "gmail" and pubsub is not None) or (
+                    row["provider"] == "graph" and svc.config.graph_notifications is not None
+                ):
+                    adapter, token, _ = svc.credentials(row["owner"], cid, guard)
+                    with svc.db.connect() as gate:
+                        key = 2**62 + int(cid[:15], 16)
+                        got: bool = gate.execute(
+                            text("SELECT pg_try_advisory_lock(:key)"), {"key": key}
+                        ).scalar_one()
+                        gate.commit()
+                        if got:
+                            try:
+                                if isinstance(adapter, Gmail) and pubsub is not None:
+                                    gmail_notifications(
+                                        svc, cid, generation, adapter, token["access"], pubsub
+                                    )
+                                elif isinstance(adapter, Graph):
+                                    graph_subscription(svc, cid, generation, token["access"])
+                            finally:
+                                gate.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": key})
+                                gate.commit()
+        except Exception as error:
+            if isinstance(error, Unavailable) and error.retry:
+                backoff = max(backoff, error.retry)
+            logger.warning("monitor_notification_transport_retry")
+            if row is not None:
+                with suppress(SQLAlchemyError), svc.db.begin() as conn:
+                    conn.execute(
+                        update(monitors)
+                        .where(
+                            monitors.c.connection == row["connection"],
+                            monitors.c.generation == row["generation"],
+                            monitors.c.enabled,
+                        )
+                        .values(transport=TRANSPORT[row["provider"]])
+                    )
+        stop.wait(backoff)

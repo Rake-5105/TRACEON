@@ -19,6 +19,7 @@ from app.connectors.routes import router as mailbox_router
 from app.core.config import Settings, get_settings
 from app.core.logging_config import configure_logging, correlation_id_var
 from app.db.connections import create_database_engine, create_redis_client
+from app.monitoring.routes import notifications, streams
 
 logger = logging.getLogger(__name__)
 _REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,96}$")
@@ -115,6 +116,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(router)
     app.include_router(mailbox_router)
     app.include_router(callbacks)
+    app.include_router(streams)
+    app.include_router(notifications)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):  # type: ignore[no-untyped-def]

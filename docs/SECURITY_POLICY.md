@@ -43,3 +43,10 @@ Do not send message bodies, attachment contents, or identifying mailbox data to 
 ## Operations
 
 Use dependency pinning/lockfiles, vulnerability review, secret scanning, least-privilege service accounts, secure backups, key rotation, health checks and incident response. Never commit credentials or real mail. Document retention duration, user consent, export and disconnect behavior before production use.
+
+
+## Phase 07 local boundary
+
+Monitoring requires explicit opt-in per authorized dedicated test connection. Model use requires a separate research opt-in and a pinned local bundle. Cursor, hint, provider reference and subscription state use authenticated encryption. Celery carries random work and lease IDs. MIME stays transient, external content is never fetched, and the browser receives only scoped status and sanitized observations. The owner session and exact browser Origin are rechecked during live delivery. Paused and disconnected generations cannot store work results from stale leases.
+
+Optional push setup creates no cloud resources or public ingress. Graph's configurable endpoint is for basic notifications, with bounded input and subscription/client-state/tenant/account verification. Public pilot deployment and approved evidence retention remain separate gates.

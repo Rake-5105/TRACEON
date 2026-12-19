@@ -193,7 +193,10 @@ class Graph:
 
     def fetch(self, secret: Secret, reference: MessageRef, cap: int) -> Acquired:
         mid = quote(graph_id(reference.key), safe="")
+        messages = f"{GRAPH}/mailFolders/inbox/messages" if reference.inbox_only else (
+            f"{GRAPH}/messages"
+        )
         mime = self.http.get(
-            f"{GRAPH}/messages/{mid}/$value", secret["access"], cap=cap, prefer=PREFER
+            f"{messages}/{mid}/$value", secret["access"], cap=cap, prefer=PREFER
         )
         return Acquired(mime, reference.received, "graph_mime")

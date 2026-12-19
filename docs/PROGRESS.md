@@ -4,6 +4,10 @@ Updated on 2026-12-19 (Asia/Calcutta)
 
 ## Current phase
 
+**Phase 07 local implementation complete. Live acceptance pending.** The background monitor, leased processing, advisory worker and committed event replay are implemented. See [results and limitations](PHASE_07_REPORT.md) and [start, stop and live validation](PHASE_07_MONITORING_SETUP.md).
+
+## Phase 06 checkpoint
+
 **Phase 06 PARTIAL. Gmail live consent, acquisition and unread preservation were verified.** The local login now defaults to two hours and displays its expiry. Saved provider credentials are separate from the local session. The live Gmail duplicate response, token renewal and disconnect are pending. Graph and IMAP passed fixture tests. See [implementation report](PHASE_06_REPORT.md) and [local setup](PHASE_06_PROVIDER_SETUP.md).
 
 The mailbox controls prevent repeat Gmail and Graph consent while the provider is connected. The test inbox preview offers five or ten messages.
@@ -100,6 +104,6 @@ The native PostgreSQL service on port 5432 was not modified. Docker Desktop was 
 
 ## Remaining work and next phase boundary
 
-The Starlette TestClient deprecation remains a maintenance item. The license metadata review and npm audit have limited scope. A separate Python vulnerability audit and distribution notice review remain open before distribution. The initial migration contains no domain tables. Production identity and authorization, outbox durability, cursor recovery and real WebSocket updates remain future requirements.
+The Starlette TestClient deprecation remains a maintenance item. The license metadata review and npm audit have limited scope. A separate Python vulnerability audit and distribution notice review remain open before distribution. The initial migration contains no domain tables. Production identity and authorization, multi-account monitoring and complete provider validation remain open. Phase 07 implements the initial local outbox, cursor recovery and WebSocket path.
 
-**Stop before Phase 07.** The Gmail live lifecycle needs owner-authorized verification. Preserve real email holdouts and existing model artifacts.
+**Stop before Phase 08.** The Gmail live lifecycle and Phase 07 provider demonstration still require owner participation. Preserve all held-out evaluation records and existing model artifacts.

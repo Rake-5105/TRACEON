@@ -209,6 +209,19 @@ class Gmail:
         return results
 
     def fetch(self, secret: Secret, reference: MessageRef, cap: int) -> Acquired:
+        if reference.not_before is not None:
+            metadata = self.http.json(
+                f"{GMAIL}/{gmail_id(reference.key)}", secret["access"],
+                params={"format": "metadata", "fields": "id,internalDate,labelIds"},
+            )
+            received = epoch_ms(metadata.get("internalDate"))
+            if (
+                received is None or datetime.fromisoformat(received).timestamp() <
+                reference.not_before or metadata.get("id") != reference.key
+                or not isinstance(metadata.get("labelIds"), list)
+                or "INBOX" not in metadata["labelIds"]
+            ):
+                raise Unavailable("outside_recovery_boundary", 404)
         msg = self.http.json(
             f"{GMAIL}/{gmail_id(reference.key)}",
             secret["access"],
@@ -220,6 +233,9 @@ class Gmail:
             raise Unavailable("invalid_provider_response")
         if "INBOX" not in labels:
             raise Unavailable("message_unavailable", 404)
-        return Acquired(
-            decode_raw(msg.get("raw"), cap), epoch_ms(msg.get("internalDate")), "gmail_raw"
-        )
+        received = epoch_ms(msg.get("internalDate"))
+        if reference.not_before is not None and (
+            received is None or datetime.fromisoformat(received).timestamp() < reference.not_before
+        ):
+            raise Unavailable("outside_recovery_boundary", 404)
+        return Acquired(decode_raw(msg.get("raw"), cap), received, "gmail_raw")

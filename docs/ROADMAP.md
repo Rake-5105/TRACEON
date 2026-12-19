@@ -41,4 +41,4 @@ Phases are gates; a later phase does not start automatically. Each acceptance cr
 
 ## Phase gates
 
-After each milestone, update progress and result artifacts, list deviations and blockers, and stop at the approved boundary. The [verified Phase 03 gate](CONTENT_ML_REPORT.md) still requires independently reviewed labels. The [Phase 06 connectors](PHASE_06_REPORT.md) passed offline checks and await the first owner-consented live mailbox lifecycle. Full multi-engine evaluation remains in Phase 19. Stop before Phase 07.
+After each milestone, update progress and result artifacts, list deviations and blockers, and stop at the approved boundary. The [verified Phase 03 gate](CONTENT_ML_REPORT.md) still requires independently reviewed labels. The [Phase 06 connectors](PHASE_06_REPORT.md) passed offline checks and await the first owner-consented live mailbox lifecycle. Full multi-engine evaluation remains in Phase 19. Phase 07 local implementation and the owner-run live milestone are tracked separately in the [Phase 07 report](PHASE_07_REPORT.md). Stop before Phase 08.

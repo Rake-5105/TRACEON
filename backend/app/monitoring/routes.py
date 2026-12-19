@@ -1,0 +1,169 @@
+"""Cookie-, origin- and owner-bound committed monitoring event delivery."""
+
+import asyncio
+import hmac
+import json
+import re
+from contextlib import suppress
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Path, Query, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import PlainTextResponse
+
+from app.connectors.contract import Secret, Unavailable
+from app.connectors.routes import SID, ConnectionId, Input, acting, router
+
+streams = APIRouter(prefix="/api/v1/mailboxes")
+notifications = APIRouter(prefix="/api/v1/provider-notifications")
+
+
+class StartMonitor(Input):
+    test_account: Literal[True]
+    experimental: bool = False
+
+
+@router.get("/{cid}/monitor")
+def snapshot(
+    request: Request,
+    cid: ConnectionId,
+    after: Annotated[int | None, Query(ge=0, le=2**63 - 1)] = None,
+) -> Secret:
+    from app.monitoring.service import Monitoring
+
+    svc, owner = acting(request)
+    return Monitoring(svc).view(owner, cid, after)
+
+
+@router.post("/{cid}/monitor/start")
+def start(request: Request, cid: ConnectionId, body: StartMonitor) -> Secret:
+    from app.monitoring.service import Monitoring
+
+    svc, owner = acting(request, mutate=True)
+    monitor = Monitoring(svc)
+    monitor.control(owner, cid, "start", body.experimental)
+    return monitor.view(owner, cid)
+
+
+@router.post("/{cid}/monitor/{action}")
+def control(
+    request: Request,
+    cid: ConnectionId,
+    action: Literal["pause", "resume"],
+    _body: Input,
+) -> Secret:
+    from app.monitoring.service import Monitoring
+
+    svc, owner = acting(request, mutate=True)
+    monitor = Monitoring(svc)
+    monitor.control(owner, cid, action)
+    return monitor.view(owner, cid)
+
+
+@streams.websocket("/{cid}/monitor/stream")
+async def updates(
+    socket: WebSocket,
+    cid: Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")],
+    after: Annotated[int, Query(ge=0, le=2**63 - 1)] = 0,
+) -> None:
+    from app.monitoring.service import Monitoring
+
+    svc = getattr(socket.app.state, "mailboxes", None)
+    if (
+        svc is None
+        or socket.headers.get("origin") != svc.config.origin
+        or not hmac.compare_digest(
+            socket.headers.get("authorization", "").encode(),
+            ("Bearer " + socket.app.state.settings.dev_api_token.get_secret_value()).encode(),
+        )
+        or len(socket.scope["query_string"]) > 32
+    ):
+        await socket.close(code=1008)
+        return
+    if any(
+        key != "after" or not re.fullmatch(r"[0-9]{1,19}", value)
+        for key, value in socket.query_params.multi_items()
+    ):
+        await socket.close(code=1008)
+        return
+    monitor = Monitoring(svc)
+    cookie = socket.cookies.get(SID)
+
+    def get_view(cursor: int, initial: bool = False) -> Secret | None:
+        owner = svc.owner(cookie)
+        return monitor.stream_view(owner, cid, cursor, initial)
+
+    try:
+        view = await run_in_threadpool(get_view, after, True)
+        await socket.accept()
+        last_snapshot = asyncio.get_running_loop().time()
+        while True:
+            if view is not None:
+                await asyncio.wait_for(socket.send_json(view), timeout=2)
+                after = int(view["cursor"])
+                last_snapshot = asyncio.get_running_loop().time()
+                if view["more"]:
+                    view = await run_in_threadpool(get_view, after)
+                    continue
+            try:
+                incoming = await asyncio.wait_for(socket.receive(), timeout=0.65)
+            except TimeoutError:
+                force = asyncio.get_running_loop().time() - last_snapshot >= 15
+                view = await run_in_threadpool(get_view, after, force)
+                continue
+            if incoming["type"] == "websocket.disconnect":
+                return
+            await socket.close(code=1008)
+            return
+    except (Unavailable, TimeoutError, WebSocketDisconnect):
+        with suppress(RuntimeError):
+            await socket.close(code=1008)
+    except Exception:
+        # Provider paths, database bindings, and cookie details do not leave this boundary.
+        with suppress(RuntimeError):
+            await socket.close(code=1011)
+
+
+@notifications.post("/graph")
+async def graph_notification(request: Request) -> Response:
+    svc = getattr(request.app.state, "mailboxes", None)
+    if svc is None or svc.config.graph_notifications is None:
+        return Response(status_code=404)
+    validations = request.query_params.getlist("validationToken")
+    if validations:
+        if len(validations) == 1 and re.fullmatch(r"[\x20-\x7e]{1,1024}", validations[0]):
+            return PlainTextResponse(
+                validations[0],
+                headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+            )
+        return Response(status_code=400)
+    size = request.headers.get("content-length", "")
+    if (
+        not size.isascii()
+        or not size.isdecimal()
+        or len(size) > 5
+        or int(size) > 65536
+        or "transfer-encoding" in request.headers
+        or request.headers.get("content-type", "").split(";")[0] != "application/json"
+    ):
+        return Response(status_code=400)
+    try:
+        from app.monitoring.notifications import graph_deliver
+
+        data = bytearray()
+        async with asyncio.timeout(3):
+            async for chunk in request.stream():
+                if len(data) + len(chunk) > 65536:
+                    return Response(status_code=413)
+                data.extend(chunk)
+        batch = json.loads(data)
+        if not isinstance(batch, dict):
+            return Response(status_code=400)
+        await run_in_threadpool(graph_deliver, svc, batch)
+        return Response(status_code=202)
+    except (ValueError, RecursionError, TimeoutError):
+        return Response(status_code=400)
+    except Unavailable:
+        return Response(status_code=403)
+    except Exception:
+        return Response(status_code=503)

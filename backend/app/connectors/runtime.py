@@ -8,9 +8,13 @@ from .private import read_private
 from .store import Mailboxes
 
 
-def configure_mailboxes(app: FastAPI, private_dir: str) -> None:
+def quiet_provider_logs() -> None:
     for dependency in ("httpx", "httpcore", "msal", "google", "oauthlib", "urllib3"):
         logging.getLogger(dependency).setLevel(logging.CRITICAL + 1)
+
+
+def configure_mailboxes(app: FastAPI, private_dir: str) -> None:
+    quiet_provider_logs()
     project = Path(__file__).resolve().parents[3]
     try:
         config, vault, adapters = read_private(Path(private_dir), project)

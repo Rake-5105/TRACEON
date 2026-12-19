@@ -1,6 +1,7 @@
 """Harmless diagnostic task for verifying real broker/worker execution."""
 
 import logging
+import re
 import socket
 from typing import Any
 
@@ -28,5 +29,29 @@ def diagnostic_echo(self: Task, message: str) -> dict[str, Any]:
             "message": message,
             "worker": socket.gethostname(),
         }
+    finally:
+        correlation_id_var.reset(token)
+
+
+@celery_app.task(
+    bind=True, name="app.workers.monitor_message", ignore_result=True,
+    acks_late=True, reject_on_worker_lost=True, soft_time_limit=55, time_limit=65,
+)
+def monitor_message(self: Task, jid: str, lease: str) -> None:
+    if not all(isinstance(x, str) and re.fullmatch(r"[0-9a-f]{32}", x) for x in (jid, lease)):
+        return
+    token = correlation_id_var.set(str(self.request.id or "-"))
+    try:
+        from app.connectors.contract import Unavailable
+        from app.monitoring.processing import Processor
+        from app.monitoring.runner import worker_service
+
+        try:
+            Processor(worker_service()).process(jid, lease)
+        except Unavailable:
+            logger.info("monitor_delivery_no_longer_authorized")
+    except Exception:
+        # A retained lease and attempts counter recover work; avoid exception details.
+        logger.warning("monitor_delivery_interrupted")
     finally:
         correlation_id_var.reset(token)

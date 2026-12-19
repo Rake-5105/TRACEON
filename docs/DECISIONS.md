@@ -79,3 +79,11 @@
 - Candidate dataset origins and caveats: [CMU Enron corpus](https://www.cs.cmu.edu/~enron/), [SpamAssassin public corpus archive](https://spamassassin.apache.org/old/publiccorpus/), [CEAS 2008](https://www.ceas.cc/2008/), [Nazario corpus](https://monkey.org/~jose/phishing/), [PhishTank](https://phishtank.org/), [URLhaus](https://urlhaus.abuse.ch/), [Tranco](https://tranco-list.eu/). Recheck availability/rights; details are in `DATASET_REGISTRY.md`.
 
 These sources support the specific limits summarized in the connector and forensic specifications. Provider policy and APIs can change; recheck before implementation. Phase 01 verified runtime compatibility for the selected foundation and recorded exact dependency versions and lockfiles in `ENVIRONMENT_SETUP.md`. A complete license/notice review and Python vulnerability audit remain before distribution; compatibility must be rechecked when dependencies are upgraded.
+
+
+## Phase 07 monitoring decisions
+
+- **D-035** Use a separately runnable host monitor for all cursor scans and IMAP IDLE, plus a Linux worker dedicated to acquisition and advisory inference. The Windows monitor uses the existing protected connector setup. The service allows one enabled dedicated test mailbox, with independent account-scoped state.
+- **D-036** Use PostgreSQL leased jobs as the task-publication outbox and PostgreSQL event IDs as the stream replay cursor. Redis carries opaque JSON references. Publish after commit and recover after lease expiry. Acquired bytes and research verdicts are idempotent by the existing version identity.
+- **D-037** Treat provider push and IDLE as wake-up hints. Retain independent polling and visible degraded coverage. Keep Gmail Pub/Sub and Graph HTTPS ingress off unless the owner configures them.
+- **D-038** Keep the verified Phase 05 research loader and its data-only pinned bundles. Run the optional model in a local subprocess with one numerical thread. The default worker image does not include ML dependencies. Readiness for release depends on the existing evaluation and security gates.
