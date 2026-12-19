@@ -1,0 +1,31 @@
+# Changelog
+
+All notable project changes are recorded here.
+
+## Phase 04 — Offline URL and metadata research
+
+- Trained and calibrated logistic regression, Random Forest and XGBoost on the frozen URL benchmark. Locked and evaluated the forest once. [Report](docs/PHASE_04.md) documents collection bias and limitations.
+- Added typed metadata findings, offline URL/batch/EML interfaces and 24 tests. Preserved the Phase 03 fixture classifier. Deferred supervised metadata.
+
+## Phase 03 — Email content classification (partial)
+
+- Added an offline email audit, sparse word and character experiments, group-separated calibration, validation selection, locked evaluation, aggregate plots and integrity-checked local JSON inference.
+- Ran the [synthetic verification](docs/CONTENT_ML_REPORT.md). Preserved the real holdout because the available labels cannot separate unrelated spam from phishing.
+
+## Phase 02 — Dataset engineering and shared feature contracts
+
+- Added verified offline preparation for two separate licensed releases, content and URL contracts, bounded MIME parsing, group-aware splits and training-only statistics.
+- Added synthetic fixtures, an independent snapshot verifier and an aggregate manifest. See [Phase 02 results](docs/PHASE_02.md) for source, date and label limitations.
+
+## Phase 01 — Environment and repository foundation
+
+- Applied the approved Phase 00 sequence, sync checkpoint, provider scope and ML dependency corrections.
+- Added the local Compose services, FastAPI health/version foundation, PostgreSQL/Alembic baseline, Redis/Celery diagnostic worker and React/TypeScript/Vite status page.
+- Added locked Python/npm dependencies, Windows PowerShell scripts, local-only configuration guidance and Phase 01 verification evidence.
+- Initialized a local Git repository on `main`; no commit or remote was created.
+- On 2026-12-16, aligned the Windows project runtime and Docker frontend on Node.js 26.15.0 LTS with npm 11.21.3. Preserved all locked dependency records and the Windows default runtime. Added runtime and Vite proxy checks to the validation script.
+- Phase 01 passed all 20 criteria. See [progress](docs/PROGRESS.md) and [test results](docs/TEST_RESULTS.md).
+
+## Phase 00 — Master blueprint
+
+- Established documentation blueprint, architecture, security model, research strategy, API and data concepts, connector design, roadmap and persistent agent instructions.

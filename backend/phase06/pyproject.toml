@@ -1,0 +1,22 @@
+[project]
+name = "email-threat-connectors-local"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "email-threat-platform",
+    "argon2-cffi>=25.1,<26",
+    "cryptography>=46,<52",
+    "google-auth-oauthlib>=1.6,<2",
+    "httpx>=0.28,<1",
+    "msal>=1.40,<2",
+    "pyjwt[crypto]>=2.10,<3",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+email-threat-platform = { path = "..", package = false }
+
+[dependency-groups]
+dev = ["pytest>=9,<10", "ruff>=0.15,<1", "mypy>=1.19,<2"]

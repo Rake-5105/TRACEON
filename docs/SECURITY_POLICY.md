@@ -1,0 +1,45 @@
+# Security and privacy policy
+
+## Phase 06 local boundary
+
+The connector host uses a local owner session, one-use OAuth state and protected local key files. PostgreSQL retains encrypted token state and minimal acquisition references. Phase 06 owner setup is explicit, with live providers disabled by default. The browser receives structured parsing and optional research evidence. Message bytes remain in memory. See [connector security controls and residual risks](PHASE_06_REPORT.md).
+
+## Defaults
+
+Authorized accounts only. Read-only scopes, no external body/file upload, no automatic remote content fetch, no permanent email deletion, no host execution of untrusted attachments. Collect the minimum data needed and set explicit retention periods before handling real mail. Use dedicated authorized test accounts.
+
+## Phase 01 implemented boundary
+
+Compose publishes host services only on loopback. The frontend has no database credentials and reaches FastAPI through a same-origin Vite proxy; PostgreSQL and Redis remain on the private Compose network apart from their loopback-only development ports. A random local bearer token is stored in ignored `.env` and injected by the Vite server, not browser JavaScript. It provides only a single-user development boundary and is not production authentication or tenant isolation. API errors/readiness responses omit credentials, connection strings and stack traces; request/task logging is structured and configured to redact sensitive fields. No real mail, OAuth credentials, evidence or external threat intelligence is handled. These foundation controls do not establish production security.
+
+## Identity, authorization and secrets
+
+Phase 02 research access is limited to the two registered releases and offline suffix rules. Restrict the local data directory to authorized research users. Raw records and processed text, membership, labels, exclusions and training statistics stay out of Git. Hash IDs are pseudonymous. Do not log bodies, expose URLs, follow links, run corpus content or send records to external enrichment providers. Phase 02 confers no permission for personal inbox or evidence collection.
+
+Use established OAuth flows with state and PKCE where applicable; validate redirect URI and issuer/audience. Encrypt refresh/access tokens at rest with a key kept outside the database and Git; scope tokens to tenant/mailbox and support revocation. Application sessions use secure, HTTP-only, SameSite cookies or equivalent safe tokens with rotation and CSRF defenses. If local passwords are introduced, use Argon2id with reviewed parameters. Apply RBAC and mailbox-level authorization to every API and background task. Enforce tenant ownership in database access paths, exports, cache keys and WebSocket subscriptions.
+
+Provider scopes are data access risk. Request the minimum permissions. Google Gmail read scopes are restricted and can require app verification and security assessment depending on usage; assess current requirements before any public OAuth release. Graph subscriptions require corresponding mail read permissions and a reachable callback. Do not imply OAuth consent equals organizational authorization.
+
+## Webhooks and event endpoints
+
+HTTPS in deployment; validate provider challenge and cryptographic/JWT or Pub/Sub authentication as appropriate; bind tenant/subscription identity; enforce freshness/replay protection with durable event IDs; limit body and rate; acknowledge only after durable enqueue. Never trust a user-provided callback URL. Renew subscriptions before expiration and reconcile missed events.
+
+## Input, parsing and rendering
+
+Emails, headers, MIME structure, filenames, URLs, attachments, OCR and intelligence payloads are hostile. Use safe parsers, strict size/part/depth/time limits, file signature inspection, archive bomb limits and isolated worker processes. Prevent HTML/script injection in previews; sanitize output; disable remote images. Avoid inline rendering of active content. Parameterize all queries and validate API schemas.
+
+## Network access
+
+SSRF controls must block loopback, link-local, private, multicast, reserved, metadata-service and redirect-to-blocked targets; resolve and re-check DNS at connection time; constrain schemes, ports, redirects, timeouts and response size. Prefer not to fetch email URLs in the request path. Separate DNS/HTTP intelligence jobs from parsing workers. URLs extracted from mail are never navigated automatically.
+
+## Data protection and evidence
+
+Encrypt evidence and credentials at rest and in transit; use separate access policies and keys. Maintain immutable acquisition bytes where feasible, SHA-256, provenance, access/export audit, retention and approved deletion. Database hashes and append-only events are tamper-evident only relative to key/storage trust assumptions, not absolute proof. Backups and exports inherit sensitivity and retention. Redact log fields and prevent body/token leakage in traces and crash dumps.
+
+## External services and licensing
+
+Do not send message bodies, attachment contents, or identifying mailbox data to VirusTotal/other third parties by default. Indicator-only queries can disclose investigation interests; make them opt-in and document terms, retention, rate, and privacy effect. Review current dataset, model, GeoIP and scanner licenses/terms before use. Verify provider OAuth verification and data-use policies before public release.
+
+## Operations
+
+Use dependency pinning/lockfiles, vulnerability review, secret scanning, least-privilege service accounts, secure backups, key rotation, health checks and incident response. Never commit credentials or real mail. Document retention duration, user consent, export and disconnect behavior before production use.

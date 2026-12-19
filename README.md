@@ -1,0 +1,70 @@
+# TRACEON — AI-Powered Email Threat Detection, GeoLocation and Forensic Intelligence Platform
+
+TRACEON is a cybersecurity research and development project for authorized email threat analysis. The current implementation includes a local FastAPI and React application, a shared EML parser, read-only mailbox acquisition, and opt-in offline classification experiments.
+
+Gmail consent and single-message acquisition have been tested with a dedicated account. Microsoft Graph and generic IMAP have fixture coverage. The remaining Gmail lifecycle checks are recorded in the [Phase 06 report](docs/PHASE_06_REPORT.md). Continuous monitoring, geolocation and operational response are roadmap items. Experimental classifiers remain research-only.
+
+## Project design
+
+Read [permanent agent instructions](AGENTS.md), [project context](docs/PROJECT_CONTEXT.md), [requirements](docs/REQUIREMENTS.md), [architecture](docs/ARCHITECTURE.md), [technology assessment](docs/TECHNOLOGY_ASSESSMENT.md), and [roadmap](docs/ROADMAP.md). The `docs/` directory specifies security, data, APIs, connectors, ML research, evidence handling, and acceptance criteria.
+
+## Repository layout
+
+| Directory | Contents |
+|---|---|
+| [`backend/`](backend/) | API, provider adapters, MIME parser, worker, migrations and integration tests |
+| [`frontend/`](frontend/) | React and TypeScript development interface |
+| [`machine_learning/`](machine_learning/) | Offline model development, experiments and fixture tests |
+| [`infrastructure/`](infrastructure/) | Local service configuration |
+| [`scripts/`](scripts/) | PowerShell setup, validation and research commands |
+| [`docs/`](docs/) | Architecture, roadmap, security guidance and validation reports |
+
+See [progress](docs/PROGRESS.md) and [test results](docs/TEST_RESULTS.md) for current evidence. The Vite proxy connects the development interface to FastAPI. Real providers are disabled in the default Compose setup.
+
+## Local mailbox acquisition
+
+Follow the [Phase 06 provider setup guide](docs/PHASE_06_PROVIDER_SETUP.md) to configure a dedicated test mailbox. The interface lists a bounded inbox preview and acquires one selected message at a time. Gmail, Graph and IMAP settings belong in protected local configuration.
+
+## Offline research
+
+**Phase 04 research is complete.** Three URL models were trained and evaluated on frozen data. A Random Forest was selected using validation, and only this model was tested on the holdout. Collection bias and false alerts on harmless fixtures preclude operational use. Metadata analysis provides reported observations only. See [Phase 04 results and commands](docs/PHASE_04.md), [URL model card](docs/URL_MODEL_CARD.md) and [metadata reference](docs/METADATA_RULES.md). The URL holdout is consumed.
+
+```powershell
+.\scripts\urls.ps1 -Action setup
+.\scripts\urls.ps1 -Action tests
+.\scripts\urls.ps1 -Action audit
+```
+
+Phase 02 prepared two separate research datasets and a shared feature contract. See the [Phase 02 report](docs/PHASE_02.md) and [source terms](docs/DATASET_REGISTRY.md). To check the prepared local snapshot run `.\scripts\prepare-data.ps1 -VerifyOnly`. Preserve snapshot `34cdf538d403acc7` during Phase 03.
+
+**Phase 03 is partial.** Historical spam-derived targets prevent a valid phishing benchmark. See the [experiment report and PowerShell commands](docs/CONTENT_ML_REPORT.md) and [model card](docs/MODEL_CARD.md). The synthetic checks require only local Python 3.12 and the locked research environment.
+
+```powershell
+uv sync --project machine_learning --locked --no-build
+.\scripts\content.ps1 -Action tests
+.\scripts\content.ps1 -Action audit
+```
+
+The explicitly opted-in `meajor_weak_v1` profile compares content and fusion against MeAJOR publisher labels. The completed `weak-v1` run uses the local locked Python environment. See the [content training report](docs/PHASE_04_5C_REPORT.md) and the [fusion evaluation and EML commands](docs/PHASE_05_REPORT.md). Independent phishing validation is pending and the experiment is production-ineligible.
+
+```powershell
+.\scripts\weak-email.ps1 -Action report -Profile meajor_weak_v1 -Run weak-v1
+```
+
+## Development
+
+On Windows x64, start Docker Desktop and use PowerShell 7 in the repository root. See [environment setup](docs/ENVIRONMENT_SETUP.md) for prerequisites. Setup verifies and extracts Node.js 26.15.0 LTS under `.tools/` and installs locked dependencies. For individual npm commands, use `.\scripts\frontend-npm.ps1 run build` or the equivalent npm arguments. The system Node version stays available to other projects.
+
+```powershell
+.\scripts\check-environment.ps1
+.\scripts\setup-dev.ps1
+.\scripts\start-dev.ps1
+.\scripts\check-health.ps1
+.\scripts\run-tests.ps1
+```
+
+Open [the status page](http://127.0.0.1:5173). Stop the development containers with `.\scripts\stop-dev.ps1` to preserve the named volumes.
+
+## Local data and credentials
+
+The public repository contains source code, configuration templates, synthetic fixtures and aggregate research reports. Keep `.env` values, OAuth credentials, mailbox data, downloaded datasets, private reviews and fitted models on your machine. See the [dataset registry](docs/DATASET_REGISTRY.md) and [security policy](docs/SECURITY_POLICY.md).

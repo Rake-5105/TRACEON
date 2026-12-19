@@ -1,0 +1,99 @@
+# Proposed architecture
+
+## Architectural choice
+
+Start with a modular monolith and independently runnable worker process. FastAPI exposes authenticated REST and WebSocket endpoints; PostgreSQL is source of truth; Redis is limited to cache and task/broker needs. Store evidence as encrypted, access-controlled files or object storage with database metadata and content hashes. Keep parsers, connectors, features, models, policy, and response behind module boundaries. Avoid microservices, Kafka, Kubernetes, graph database, and MLflow until measured needs justify them.
+
+## System context
+
+```mermaid
+flowchart LR
+  G[Gmail / Workspace] --> C[Provider adapters]
+  M[Microsoft 365 / Outlook] --> C
+  I[IMAP / conditional providers] --> C
+  U[Manual EML upload] --> A[Acquisition API]
+  C --> E[Webhook / IDLE / polling events]
+  E --> Q[Durable intake and task queue]
+  Q --> A
+  A --> V[Evidence vault and manifest]
+  A --> P[Parse and normalize]
+  P --> F[Feature extraction]
+  F --> D[Parallel ML, forensic rules, optional TI]
+  D --> H[Calibrated hybrid decision and explanations]
+  H --> R[Cases, correlation, authorized response]
+  H --> DB[(PostgreSQL)]
+  R --> DB
+  API[FastAPI REST / WebSocket] <--> DB
+  API --> UI[React SOC dashboard]
+  W[Background workers] --> Q
+  W --> DB
+  W --> V
+```
+
+## Processing sequence
+
+```mermaid
+sequenceDiagram
+  participant Provider
+  participant Adapter
+  participant DB as PostgreSQL
+  participant Outbox as Outbox relay
+  participant Broker as Redis/Celery
+  participant Worker
+  participant Vault
+  participant API as FastAPI REST/WebSocket
+  participant UI as React frontend
+  Provider->>Adapter: Provider event identifier and change/history hint
+  Adapter->>DB: Persist received event ID, observed hint, pending state
+  Adapter->>Outbox: Request synchronization work
+  Outbox->>Broker: Publish committed pending work
+  Broker->>Worker: Deliver/retry idempotent task
+  Worker->>Provider: Fetch changes from last committed checkpoint
+  Worker->>Vault: Preserve acquired bytes and hash
+  Worker->>Worker: Parse, extract features, analyze, fuse
+  Worker->>DB: Atomic commit: processed items, result, committed checkpoint, success/failure state, notification outbox row
+  Outbox->>Broker: Publish notification only after DB commit
+  Broker-->>API: Result-committed event
+  UI->>API: Authenticated REST request / WebSocket connection
+  API->>DB: Read caller-authorized status and results
+  DB-->>API: Status and evidence summary
+  API-->>UI: Authorized REST response
+  API-->>UI: Authorized WebSocket update after commit
+```
+
+## Module boundaries
+
+The [Phase 04 offline module](PHASE_04.md) under `machine_learning/url_lab` uses the same parser, URL features, offline suffix grouping, split contracts and evaluation helpers. Its local interface returns distinct URL results and metadata findings. There is no new network path, API or dashboard dependency. See [feature order and limits](URL_MODEL_CARD.md) and [metadata schema](METADATA_RULES.md).
+
+Phase 03 adds a local, CPU-only research runner in `machine_learning`. It uses the backend's extraction schema, source mappings and partition verifier through `scripts/content.ps1`. It has no dependency on the running API, worker, network or database. It exposes no new service. Only a synthetic bundle exists pending the [target review](CONTENT_ML_REPORT.md).
+
+The implemented Phase 02 research path is local and offline after explicit source retrieval. `backend/research` streams verified CSV snapshots through `backend/app/features.py`, groups related records and writes private partitions. `backend/verify_data.py` checks the resulting files. Future inference can import the same versioned functions without importing research tools. The product sequence above remains a design for later phases.
+
+1. **Identity/access:** users, roles, tenants, mailbox authorization and audit.
+2. **Connectors:** provider auth, health, subscription management, sync and cursor; connector returns normalized acquisition references, never decides verdicts.
+3. **Event intake:** authenticated webhook endpoints, deduplication keys, durable outbox/queue, retry/backoff, dead-letter operations and reconciliation scheduler.
+4. **Acquisition/evidence:** bounded provider retrieval, immutable raw bytes, hashes, signed manifest option, source and timestamps, retention controls.
+5. **Analysis:** MIME parsing, canonical schema, features, independent model/rule/TI engines, missingness, fusion and explanations. One pipeline for EML and live mail.
+6. **Investigation:** indicator graph, campaign similarity, retro-hunt and analyst cases.
+7. **Response:** permission-gated reversible actions, approval, outcome reconciliation and audit.
+8. **API/UI:** authenticated REST, WebSocket notifications after commit, React UI. Client is not monitoring runtime.
+
+## Reliability and ordering
+
+Keep distinct records/state for (1) each received provider event identifier, (2) the observed provider history/delta/UID change hint, (3) the last successfully processed/committed synchronization checkpoint, and (4) pending, retrying and failed work. A received event or observed high-water mark is not a committed checkpoint. Persist event identity and observed hint before acknowledging when the protocol permits, but advance the committed checkpoint only in the same transaction as all relevant fetched items/results becoming durable (or after durable per-item progress makes replay safe). Queue messages are at-least-once; workers are idempotent by tenant/mailbox/provider message identity and change version. Use a PostgreSQL transactional outbox for task publication and post-commit live notifications to avoid database/broker dual-write loss. Notifications can duplicate, coalesce, delay or disappear: reconcile with provider history/delta or polling. Back off transient errors, cap retries, record permanent failures, apply queue backpressure and expose health. Never claim exactly-once delivery.
+
+## Trust boundaries and data flow
+
+Provider webhooks and API responses, user-uploaded EML, remote URLs, attachments, TI responses, OCR output and model artefacts are untrusted. Verify provider authenticity, validate schemas and sizes, isolate parsing/scanning, prevent SSRF, and sanitize display. Secret-bearing OAuth tokens and evidence have stricter storage and audit controls than derived feature records. External enrichment is opt-in and may disclose queried indicators; email body/file upload is off by default.
+
+## Deployment topology (future)
+
+Local development: API, Linux-container worker, PostgreSQL and Redis via Docker Compose; React/Vite runs locally or in a development container. No mandatory cloud dependency for EML analysis. One provider is enough to validate the first live-monitoring milestone; the final core connector scope remains Gmail/Google Workspace, Outlook/Microsoft 365, and generic IMAP, subject to documented provider restrictions. Gmail push requires Google Cloud Pub/Sub configuration; Microsoft webhooks require a reachable HTTPS notification endpoint and subscription renewal. Development tunneling is not a production design. Local encrypted evidence storage is proposed for single-user development, but encryption/key lifecycle, retention and deletion must be approved before any real email acquisition.
+
+## Compatibility and trade-offs
+
+Python/FastAPI and TypeScript/React are viable. SQLAlchemy/Alembic fit relational persistence. Redis/Celery need a supported broker/result-backend pairing and operational configuration; Redis alone is not a durable source of truth. Use a transactional DB outbox and validate Celery/Redis delivery/retry semantics before relying on them for durable events. PostgreSQL JSONB can hold versioned feature/evidence summaries; avoid storing full mail bodies in general-purpose logs or API payloads. XGBoost, PyTorch/Transformers and OCR/antivirus tooling increase install/build size; make advanced analysis optional. SHAP suitability depends on model family and latency; start with native linear contributions and benchmark any explainer.
+
+## Research and future scaling
+
+Version every parser, feature schema, model, calibration, fusion policy and threat feed. Store reproducible experiment manifests separately from production secrets and evidence. Promote components independently inside the monolith; extract services only after measured scaling, isolation, regulatory or team constraints support it.

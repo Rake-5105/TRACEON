@@ -1,0 +1,26 @@
+[project]
+name = "email-content-research"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy>=2,<3",
+    "scipy>=1.15,<2",
+    "scikit-learn>=1.10,<2",
+    "psutil>=7,<8",
+    "threadpoolctl>=3.5,<4",
+]
+
+[dependency-groups]
+dev = ["pytest>=9,<10", "ruff>=0.15,<1"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["../backend"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

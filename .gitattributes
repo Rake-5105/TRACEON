@@ -1,0 +1,13 @@
+* text=auto eol=lf
+# Research records hash PowerShell source bytes, so preserve LF on checkout.
+*.ps1 text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary
+*.joblib binary
+*.pt binary
+*.pth binary
+docs/phi-v1-reliability.svg -text

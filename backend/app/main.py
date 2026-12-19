@@ -1,0 +1,215 @@
+"""FastAPI application factory and development entry point."""
+
+import logging
+import re
+import time
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, Response
+
+from app.api.routes import router
+from app.connectors.contract import Unavailable
+from app.connectors.routes import callbacks
+from app.connectors.routes import router as mailbox_router
+from app.core.config import Settings, get_settings
+from app.core.logging_config import configure_logging, correlation_id_var
+from app.db.connections import create_database_engine, create_redis_client
+
+logger = logging.getLogger(__name__)
+_REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,96}$")
+
+
+async def mailbox_boundary(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    def denied(status: int, code: str) -> JSONResponse:
+        return JSONResponse(
+            status_code=status,
+            content={
+                "error": {
+                    "code": code,
+                    "message": code.replace("_", " "),
+                    "request_id": request.state.request_id,
+                }
+            },
+        )
+
+    svc = getattr(request.app.state, "mailboxes", None)
+    if len(request.scope["query_string"]) > 8192:
+        return denied(400, "invalid_query")
+    if request.method == "POST":
+        if svc is None:
+            return denied(503, "connectors_disabled")
+        if request.headers.get("origin") != svc.config.origin:
+            return denied(403, "origin_denied")
+        size = request.headers.get("content-length", "")
+        if (
+            not size.isascii()
+            or not size.isdecimal()
+            or len(size) > 4
+            or int(size) > 4096
+            or "transfer-encoding" in request.headers
+        ):
+            return denied(413, "invalid_request_size")
+    elif (
+        request.url.path.startswith("/api/v1/mailboxes/oauth/")
+        and svc is not None
+        and f"{request.url.scheme}://{request.url.netloc}" != svc.config.callback_origin
+    ):
+        return denied(403, "callback_origin_denied")
+    try:
+        return await call_next(request)
+    except Exception:
+        # Catch before Starlette and Uvicorn can log provider exception details.
+        logger.error("mailbox_internal_error")
+        return denied(500, "internal_error")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings: Settings = app.state.settings
+    configure_logging(settings.log_level)
+    app.state.database_engine = create_database_engine(settings)
+    app.state.redis_client = create_redis_client(settings)
+    app.state.mailboxes = None
+    if settings.mailbox_private_dir and settings.app_env == "development":
+        try:
+            from app.connectors.runtime import configure_mailboxes
+        except ImportError:
+            logger.warning("local_connector_dependencies_unavailable")
+        else:
+            configure_mailboxes(app, settings.mailbox_private_dir)
+    try:
+        yield
+    finally:
+        app.state.redis_client.close()
+        app.state.database_engine.dispose()
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Construct an app with explicit settings for deterministic tests."""
+
+    resolved_settings = settings or get_settings()
+    app = FastAPI(
+        title="AI-Powered Email Threat Detection, GeoLocation and Forensic Intelligence Platform",
+        version=resolved_settings.app_version,
+        docs_url="/docs" if resolved_settings.app_env == "development" else None,
+        redoc_url="/redoc" if resolved_settings.app_env == "development" else None,
+        openapi_url="/openapi.json" if resolved_settings.app_env == "development" else None,
+        lifespan=lifespan,
+    )
+    app.state.settings = resolved_settings
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=resolved_settings.allowed_cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID"],
+    )
+    app.include_router(router)
+    app.include_router(mailbox_router)
+    app.include_router(callbacks)
+
+    @app.middleware("http")
+    async def request_context(request: Request, call_next):  # type: ignore[no-untyped-def]
+        supplied = request.headers.get("x-request-id", "")
+        request_id = supplied if _REQUEST_ID_PATTERN.fullmatch(supplied) else str(uuid.uuid4())
+        request.state.request_id = request_id
+        token = correlation_id_var.set(request_id)
+        started = time.perf_counter()
+        mailbox = request.url.path.startswith("/api/v1/mailboxes")
+        try:
+            if mailbox:
+                response = await mailbox_boundary(request, call_next)
+                response.headers["Cache-Control"] = "no-store"
+                response.headers["Referrer-Policy"] = "no-referrer"
+                response.headers["X-Content-Type-Options"] = "nosniff"
+            else:
+                response = await call_next(request)
+            response.headers["X-Request-ID"] = request_id
+            logger.info(
+                "http_request_complete",
+                extra={
+                    "method": request.method,
+                    "path": "/api/v1/mailboxes" if mailbox else request.url.path,
+                    "status_code": response.status_code,
+                    "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+                },
+            )
+            return response
+        finally:
+            correlation_id_var.reset(token)
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_handler(
+        request: Request, _exc: RequestValidationError
+    ) -> JSONResponse:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": {
+                    "code": "validation_error",
+                    "message": "Request validation failed.",
+                    "request_id": getattr(request.state, "request_id", "-"),
+                }
+            },
+        )
+
+    @app.exception_handler(HTTPException)
+    async def http_error_handler(request: Request, exc: HTTPException) -> JSONResponse:
+        detail: dict[str, str] = exc.detail if isinstance(exc.detail, dict) else {}
+        return JSONResponse(
+            status_code=exc.status_code,
+            headers=exc.headers,
+            content={
+                "error": {
+                    "code": detail.get("code", "http_error"),
+                    "message": detail.get("message", "The request could not be completed."),
+                    "request_id": getattr(request.state, "request_id", "-"),
+                }
+            },
+        )
+
+    @app.exception_handler(Exception)
+    async def unexpected_error_handler(request: Request, exc: Exception) -> JSONResponse:
+        if request.url.path.startswith("/api/v1/mailboxes"):
+            logger.error("mailbox_internal_error")
+        else:
+            logger.error(
+                "unhandled_application_error", exc_info=(type(exc), exc, exc.__traceback__)
+            )
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": {
+                    "code": "internal_error",
+                    "message": "An internal error occurred.",
+                    "request_id": getattr(request.state, "request_id", "-"),
+                }
+            },
+        )
+
+    @app.exception_handler(Unavailable)
+    async def mailbox_error(request: Request, exc: Unavailable) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status,
+            headers={"Retry-After": str(exc.retry)} if exc.retry else None,
+            content={
+                "error": {
+                    "code": exc.code,
+                    "message": exc.code.replace("_", " "),
+                    "request_id": request.state.request_id,
+                }
+            },
+        )
+
+    return app
+
+
+app = create_app()

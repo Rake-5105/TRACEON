@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 905" role="img">
+<title>PhiUSIIL phishing URL reliability by score decile</title>
+<rect width="1080" height="905" fill="#fafcfc"/>
+<g font-family="Segoe UI, sans-serif" fill="#173249" font-size="14">
+<text x="30" y="40" font-size="26" font-weight="bold">Phishing URL reliability</text>
+<text x="30" y="70">PhiUSIIL • Mean calibrated probability (x) and observed phishing share (y). Dashed lines show perfect agreement.</text>
+<g transform="translate(30 98)">
+<text x="0" y="18" font-size="17" font-weight="bold">Validation / Logistic regression · 35,304 scored</text>
+<text x="0" y="41">Brier 0.00780</text>
+<path stroke="#d5e1e5" d="M35 325h270 M35 55v270"/>
+<text x="0" y="330">0.0</text>
+<text x="25" y="346">0.0</text>
+<path stroke="#d5e1e5" d="M35 271h270 M89 55v270"/>
+<text x="0" y="276">0.2</text>
+<text x="79" y="346">0.2</text>
+<path stroke="#d5e1e5" d="M35 217h270 M143 55v270"/>
+<text x="0" y="222">0.4</text>
+<text x="133" y="346">0.4</text>
+<path stroke="#d5e1e5" d="M35 163h270 M197 55v270"/>
+<text x="0" y="168">0.6</text>
+<text x="187" y="346">0.6</text>
+<path stroke="#d5e1e5" d="M35 109h270 M251 55v270"/>
+<text x="0" y="114">0.8</text>
+<text x="241" y="346">0.8</text>
+<path stroke="#d5e1e5" d="M35 55h270 M305 55v270"/>
+<text x="0" y="60">1.0</text>
+<text x="295" y="346">1.0</text>
+<path d="M35 325L305 55" stroke="#557389" stroke-dasharray="5 4"/>
+<text x="335" y="53">Bin</text><text x="420" y="53">Count</text>
+<circle fill="#00746a" cx="38.28" cy="323.52" r="5"><title>0.0121 predicted, 0.0055 observed, 19481 URLs</title></circle>
+<text x="335" y="80">0.0–0.1</text><text x="460" y="80" text-anchor="end">19,481</text>
+<circle fill="#00746a" cx="72.82" cy="314.62" r="5"><title>0.1401 predicted, 0.0385 observed, 572 URLs</title></circle>
+<text x="335" y="106">0.1–0.2</text><text x="460" y="106" text-anchor="end">572</text>
+<circle fill="#00746a" cx="100.66" cy="287.24" r="5"><title>0.2432 predicted, 0.1399 observed, 143 URLs</title></circle>
+<text x="335" y="132">0.2–0.3</text><text x="460" y="132" text-anchor="end">143</text>
+<circle fill="#00746a" cx="128.41" cy="196.64" r="5"><title>0.3460 predicted, 0.4754 observed, 61 URLs</title></circle>
+<text x="335" y="158">0.3–0.4</text><text x="460" y="158" text-anchor="end">61</text>
+<circle fill="#00746a" cx="153.94" cy="186.14" r="5"><title>0.4405 predicted, 0.5143 observed, 35 URLs</title></circle>
+<text x="335" y="184">0.4–0.5</text><text x="460" y="184" text-anchor="end">35</text>
+<circle fill="#00746a" cx="184.68" cy="176.50" r="5"><title>0.5544 predicted, 0.5500 observed, 40 URLs</title></circle>
+<text x="335" y="210">0.5–0.6</text><text x="460" y="210" text-anchor="end">40</text>
+<circle fill="#00746a" cx="209.77" cy="190.00" r="5"><title>0.6473 predicted, 0.5000 observed, 64 URLs</title></circle>
+<text x="335" y="236">0.6–0.7</text><text x="460" y="236" text-anchor="end">64</text>
+<circle fill="#00746a" cx="241.31" cy="119.38" r="5"><title>0.7641 predicted, 0.7615 observed, 130 URLs</title></circle>
+<text x="335" y="262">0.7–0.8</text><text x="460" y="262" text-anchor="end">130</text>
+<circle fill="#00746a" cx="265.95" cy="91.37" r="5"><title>0.8554 predicted, 0.8653 observed, 193 URLs</title></circle>
+<text x="335" y="288">0.8–0.9</text><text x="460" y="288" text-anchor="end">193</text>
+<circle fill="#00746a" cx="304.32" cy="55.46" r="5"><title>0.9975 predicted, 0.9983 observed, 14585 URLs</title></circle>
+<text x="335" y="314">0.9–1.0</text><text x="460" y="314" text-anchor="end">14,585</text>
+</g>
+<g transform="translate(555 98)">
+<text x="0" y="18" font-size="17" font-weight="bold">Validation / Random forest · 35,304 scored</text>
+<text x="0" y="41">Brier 0.00175</text>
+<path stroke="#d5e1e5" d="M35 325h270 M35 55v270"/>
+<text x="0" y="330">0.0</text>
+<text x="25" y="346">0.0</text>
+<path stroke="#d5e1e5" d="M35 271h270 M89 55v270"/>
+<text x="0" y="276">0.2</text>
+<text x="79" y="346">0.2</text>
+<path stroke="#d5e1e5" d="M35 217h270 M143 55v270"/>
+<text x="0" y="222">0.4</text>
+<text x="133" y="346">0.4</text>
+<path stroke="#d5e1e5" d="M35 163h270 M197 55v270"/>
+<text x="0" y="168">0.6</text>
+<text x="187" y="346">0.6</text>
+<path stroke="#d5e1e5" d="M35 109h270 M251 55v270"/>
+<text x="0" y="114">0.8</text>
+<text x="241" y="346">0.8</text>
+<path stroke="#d5e1e5" d="M35 55h270 M305 55v270"/>
+<text x="0" y="60">1.0</text>
+<text x="295" y="346">1.0</text>
+<path d="M35 325L305 55" stroke="#557389" stroke-dasharray="5 4"/>
+<text x="335" y="53">Bin</text><text x="420" y="53">Count</text>
+<circle fill="#00746a" cx="36.55" cy="324.50" r="5"><title>0.0058 predicted, 0.0018 observed, 20103 URLs</title></circle>
+<text x="335" y="80">0.0–0.1</text><text x="460" y="80" text-anchor="end">20,103</text>
+<circle fill="#00746a" cx="71.40" cy="304.81" r="5"><title>0.1348 predicted, 0.0748 observed, 107 URLs</title></circle>
+<text x="335" y="106">0.1–0.2</text><text x="460" y="106" text-anchor="end">107</text>
+<circle fill="#00746a" cx="102.44" cy="307.58" r="5"><title>0.2498 predicted, 0.0645 observed, 31 URLs</title></circle>
+<text x="335" y="132">0.2–0.3</text><text x="460" y="132" text-anchor="end">31</text>
+<circle fill="#00746a" cx="127.87" cy="253.95" r="5"><title>0.3440 predicted, 0.2632 observed, 19 URLs</title></circle>
+<text x="335" y="158">0.3–0.4</text><text x="460" y="158" text-anchor="end">19</text>
+<circle fill="#00746a" cx="158.77" cy="217.00" r="5"><title>0.4584 predicted, 0.4000 observed, 10 URLs</title></circle>
+<text x="335" y="184">0.4–0.5</text><text x="460" y="184" text-anchor="end">10</text>
+<circle fill="#00746a" cx="180.23" cy="235.00" r="5"><title>0.5379 predicted, 0.3333 observed, 3 URLs</title></circle>
+<text x="335" y="210">0.5–0.6</text><text x="460" y="210" text-anchor="end">3</text>
+<circle fill="#00746a" cx="205.82" cy="271.00" r="5"><title>0.6327 predicted, 0.2000 observed, 10 URLs</title></circle>
+<text x="335" y="236">0.6–0.7</text><text x="460" y="236" text-anchor="end">10</text>
+<circle fill="#00746a" cx="242.72" cy="170.71" r="5"><title>0.7693 predicted, 0.5714 observed, 7 URLs</title></circle>
+<text x="335" y="262">0.7–0.8</text><text x="460" y="262" text-anchor="end">7</text>
+<circle fill="#00746a" cx="264.06" cy="82.00" r="5"><title>0.8484 predicted, 0.9000 observed, 10 URLs</title></circle>
+<text x="335" y="288">0.8–0.9</text><text x="460" y="288" text-anchor="end">10</text>
+<circle fill="#00746a" cx="304.62" cy="55.00" r="5"><title>0.9986 predicted, 1.0000 observed, 15004 URLs</title></circle>
+<text x="335" y="314">0.9–1.0</text><text x="460" y="314" text-anchor="end">15,004</text>
+</g>
+<g transform="translate(30 478)">
+<text x="0" y="18" font-size="17" font-weight="bold">Validation / XGBoost · 35,304 scored</text>
+<text x="0" y="41">Brier 0.00171</text>
+<path stroke="#d5e1e5" d="M35 325h270 M35 55v270"/>
+<text x="0" y="330">0.0</text>
+<text x="25" y="346">0.0</text>
+<path stroke="#d5e1e5" d="M35 271h270 M89 55v270"/>
+<text x="0" y="276">0.2</text>
+<text x="79" y="346">0.2</text>
+<path stroke="#d5e1e5" d="M35 217h270 M143 55v270"/>
+<text x="0" y="222">0.4</text>
+<text x="133" y="346">0.4</text>
+<path stroke="#d5e1e5" d="M35 163h270 M197 55v270"/>
+<text x="0" y="168">0.6</text>
+<text x="187" y="346">0.6</text>
+<path stroke="#d5e1e5" d="M35 109h270 M251 55v270"/>
+<text x="0" y="114">0.8</text>
+<text x="241" y="346">0.8</text>
+<path stroke="#d5e1e5" d="M35 55h270 M305 55v270"/>
+<text x="0" y="60">1.0</text>
+<text x="295" y="346">1.0</text>
+<path d="M35 325L305 55" stroke="#557389" stroke-dasharray="5 4"/>
+<text x="335" y="53">Bin</text><text x="420" y="53">Count</text>
+<circle fill="#00746a" cx="36.89" cy="324.43" r="5"><title>0.0070 predicted, 0.0021 observed, 20197 URLs</title></circle>
+<text x="335" y="80">0.0–0.1</text><text x="460" y="80" text-anchor="end">20,197</text>
+<circle fill="#00746a" cx="71.80" cy="287.11" r="5"><title>0.1363 predicted, 0.1404 observed, 57 URLs</title></circle>
+<text x="335" y="106">0.1–0.2</text><text x="460" y="106" text-anchor="end">57</text>
+<circle fill="#00746a" cx="100.54" cy="273.57" r="5"><title>0.2427 predicted, 0.1905 observed, 21 URLs</title></circle>
+<text x="335" y="132">0.2–0.3</text><text x="460" y="132" text-anchor="end">21</text>
+<circle fill="#00746a" cx="133.25" cy="190.00" r="5"><title>0.3639 predicted, 0.5000 observed, 4 URLs</title></circle>
+<text x="335" y="158">0.3–0.4</text><text x="460" y="158" text-anchor="end">4</text>
+<circle fill="#00746a" cx="158.66" cy="55.00" r="5"><title>0.4580 predicted, 1.0000 observed, 5 URLs</title></circle>
+<text x="335" y="184">0.4–0.5</text><text x="460" y="184" text-anchor="end">5</text>
+<circle fill="#00746a" cx="181.32" cy="217.00" r="5"><title>0.5419 predicted, 0.4000 observed, 5 URLs</title></circle>
+<text x="335" y="210">0.5–0.6</text><text x="460" y="210" text-anchor="end">5</text>
+<circle fill="#00746a" cx="212.62" cy="132.14" r="5"><title>0.6578 predicted, 0.7143 observed, 7 URLs</title></circle>
+<text x="335" y="236">0.6–0.7</text><text x="460" y="236" text-anchor="end">7</text>
+<circle fill="#00746a" cx="239.66" cy="55.00" r="5"><title>0.7580 predicted, 1.0000 observed, 4 URLs</title></circle>
+<text x="335" y="262">0.7–0.8</text><text x="460" y="262" text-anchor="end">4</text>
+<circle fill="#00746a" cx="266.28" cy="100.00" r="5"><title>0.8566 predicted, 0.8333 observed, 6 URLs</title></circle>
+<text x="335" y="288">0.8–0.9</text><text x="460" y="288" text-anchor="end">6</text>
+<circle fill="#00746a" cx="304.97" cy="55.00" r="5"><title>0.9999 predicted, 1.0000 observed, 14998 URLs</title></circle>
+<text x="335" y="314">0.9–1.0</text><text x="460" y="314" text-anchor="end">14,998</text>
+</g>
+<g transform="translate(555 478)">
+<text x="0" y="18" font-size="17" font-weight="bold">Test / Random forest · 35,304 scored</text>
+<text x="0" y="41">Brier 0.00166</text>
+<path stroke="#d5e1e5" d="M35 325h270 M35 55v270"/>
+<text x="0" y="330">0.0</text>
+<text x="25" y="346">0.0</text>
+<path stroke="#d5e1e5" d="M35 271h270 M89 55v270"/>
+<text x="0" y="276">0.2</text>
+<text x="79" y="346">0.2</text>
+<path stroke="#d5e1e5" d="M35 217h270 M143 55v270"/>
+<text x="0" y="222">0.4</text>
+<text x="133" y="346">0.4</text>
+<path stroke="#d5e1e5" d="M35 163h270 M197 55v270"/>
+<text x="0" y="168">0.6</text>
+<text x="187" y="346">0.6</text>
+<path stroke="#d5e1e5" d="M35 109h270 M251 55v270"/>
+<text x="0" y="114">0.8</text>
+<text x="241" y="346">0.8</text>
+<path stroke="#d5e1e5" d="M35 55h270 M305 55v270"/>
+<text x="0" y="60">1.0</text>
+<text x="295" y="346">1.0</text>
+<path d="M35 325L305 55" stroke="#557389" stroke-dasharray="5 4"/>
+<text x="335" y="53">Bin</text><text x="420" y="53">Count</text>
+<circle fill="#00746a" cx="36.56" cy="324.54" r="5"><title>0.0058 predicted, 0.0017 observed, 20100 URLs</title></circle>
+<text x="335" y="80">0.0–0.1</text><text x="460" y="80" text-anchor="end">20,100</text>
+<circle fill="#00746a" cx="70.99" cy="309.27" r="5"><title>0.1333 predicted, 0.0583 observed, 103 URLs</title></circle>
+<text x="335" y="106">0.1–0.2</text><text x="460" y="106" text-anchor="end">103</text>
+<circle fill="#00746a" cx="100.84" cy="285.29" r="5"><title>0.2439 predicted, 0.1471 observed, 34 URLs</title></circle>
+<text x="335" y="132">0.2–0.3</text><text x="460" y="132" text-anchor="end">34</text>
+<circle fill="#00746a" cx="127.89" cy="295.00" r="5"><title>0.3440 predicted, 0.1111 observed, 18 URLs</title></circle>
+<text x="335" y="158">0.3–0.4</text><text x="460" y="158" text-anchor="end">18</text>
+<circle fill="#00746a" cx="153.92" cy="257.50" r="5"><title>0.4404 predicted, 0.2500 observed, 8 URLs</title></circle>
+<text x="335" y="184">0.4–0.5</text><text x="460" y="184" text-anchor="end">8</text>
+<circle fill="#00746a" cx="191.44" cy="55.00" r="5"><title>0.5794 predicted, 1.0000 observed, 1 URLs</title></circle>
+<text x="335" y="210">0.5–0.6</text><text x="460" y="210" text-anchor="end">1</text>
+<circle fill="#00746a" cx="216.89" cy="271.00" r="5"><title>0.6737 predicted, 0.2000 observed, 5 URLs</title></circle>
+<text x="335" y="236">0.6–0.7</text><text x="460" y="236" text-anchor="end">5</text>
+<circle fill="#00746a" cx="237.34" cy="145.00" r="5"><title>0.7494 predicted, 0.6667 observed, 6 URLs</title></circle>
+<text x="335" y="262">0.7–0.8</text><text x="460" y="262" text-anchor="end">6</text>
+<circle fill="#00746a" cx="264.27" cy="163.00" r="5"><title>0.8491 predicted, 0.6000 observed, 10 URLs</title></circle>
+<text x="335" y="288">0.8–0.9</text><text x="460" y="288" text-anchor="end">10</text>
+<circle fill="#00746a" cx="304.60" cy="55.05" r="5"><title>0.9985 predicted, 0.9998 observed, 15019 URLs</title></circle>
+<text x="335" y="314">0.9–1.0</text><text x="460" y="314" text-anchor="end">15,019</text>
+</g>
+<text x="30" y="876">Equal-width bins include the lower edge. Last bin includes 1.0. Empty bins have no point. Research only.</text></g></svg>

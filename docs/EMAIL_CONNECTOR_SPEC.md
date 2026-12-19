@@ -1,0 +1,36 @@
+# Email connector specification
+
+## Phase 06 implemented contract
+
+The local Windows host exposes capability and configuration state, owner sessions, read-only connection, small inbox pages, single-message acquisition, on-demand renewal and local disconnect. Each adapter returns a typed mailbox identity, a provider-local message reference and bounded MIME bytes with provider time and representation. The API owns the session, short-lived selection handles and PostgreSQL acquisition reference. Gmail preserves RAW bytes returned by the API, Graph preserves its returned MIME and IMAP uses BODY.PEEK with UIDVALIDITY. Source identity and provider timestamps stay separate from local acquisition and parser provenance.
+
+Providers are disabled by default. Their preferred change paths below remain design targets for later phases. See [Phase 06 implementation](PHASE_06_REPORT.md) and [local provider setup](PHASE_06_PROVIDER_SETUP.md).
+
+## Shared contract (conceptual)
+
+Provider adapter operations: begin authorization; exchange/refresh/revoke credentials; enumerate authorized mailboxes; verify scopes; create/renew/delete subscriptions; fetch changes since opaque cursor; retrieve raw message and metadata; map provider timestamps; health check; pause/resume/disconnect; reconcile missed state. Return normalized records plus preserved raw response references, provenance, opaque cursor, event identity and capability/limitation metadata. Adapters cannot decide threat verdicts.
+
+## Capability matrix
+
+| Provider family | Preferred change path | Limits and fallback |
+|---|---|---|
+| Gmail / Google Workspace | Gmail API `watch` → Cloud Pub/Sub signal → `history.list` synchronization | Pub/Sub topic IAM/project setup, Gmail OAuth restricted scopes/app verification and possible security assessment, watch renewal (at least every 7 days; daily recommended by Google), max one notification/user/second and notifications can delay/drop. Reconcile history/poll; history cursor can expire requiring full sync. |
+| Outlook / Microsoft 365 | Microsoft Graph change notifications → authenticated HTTPS webhook → delta/message sync | Subscription expires and must be renewed; Outlook message subscriptions max under 7 days without rich resource data, rich payload under 1 day; lifecycle/missed notifications and permission policies matter. Graph read permission required. Use delta/reconciliation. |
+| Generic IMAP | IMAP IDLE over authenticated TLS, reconnect and periodic UID/UIDVALIDITY reconciliation | Server may not support IDLE or limits connections; IDLE notifications are not durable history; reconnect/backoff and polling required. OAuth/SASL support varies. |
+| Yahoo, Zoho, iCloud | Provider-specific API/OAuth if currently available and approved; otherwise documented IMAP configuration | API availability, app registration, OAuth scopes, account type and IMAP access vary. Verify current provider policy and account restrictions during implementation. |
+| Custom corporate servers | Admin-authorized IMAP or explicitly provided API/webhook | TLS/CA, firewall, OAuth/SASL, mailbox ACL and retention configurations are organization-specific. Do not accept arbitrary endpoints without SSRF/network controls. |
+| Proton Mail | Supported Proton Mail Bridge configuration exposing local IMAP/SMTP for eligible desktop plans | Bridge must be installed, running and authenticated by user; local endpoint and plan/app support constrain headless/backend deployment. Do not imply direct standard IMAP access for Proton hosted mail. Verify current official documentation and license/terms. |
+
+## Event and synchronization semantics
+
+Treat provider callbacks as lossy hints and fetch canonical changes through provider API. Store watch/subscription expiration, cursor, latest successful sync and lifecycle state. Renew ahead of expiry; use jitter to avoid stampedes. After callback, coalesce repeated changes; retrieve changes from saved cursor. If cursor invalid/too old, perform bounded full reconciliation. Handle deletion/update semantics according to provider and do not infer messages solely from notification body. For IMAP, key by mailbox, UIDVALIDITY and UID; UID alone is not globally stable.
+
+Persist event ID/checkpoint before acknowledgement where possible; queue durable work; idempotently upsert; retry transient status with backoff and jitter; alert on permission revocation, expired cursor, webhook outage and sustained sync lag. Distinguish provider delivery time from server observation/retrieval time. Provide account pause/disconnect and revoke external subscription/token.
+
+## OAuth and consent
+
+Use authorization code with state and PKCE where provider supports it; exact client type/flow is provider-specific. Request read-only minimum scopes for MVP. Avoid Gmail full `mail.google.com` scope, which includes permanent delete, unless a separately approved need exists. Verify Workspace admin policies, app publication status, delegated vs application permissions and Microsoft tenant consent. Tokens encrypted at rest, tenant/mailbox scoped, redact all logs, support revocation, never expose to browser after exchange.
+
+## Compatibility promise
+
+“Universal” means a stable interface and adapters, not guaranteed connectivity. Supported provider/account/client versions and limitations are part of the compatibility matrix and verified against live provider docs/configuration in integration phases. Do not connect an account without explicit owner authorization.

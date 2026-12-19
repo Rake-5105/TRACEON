@@ -1,0 +1,20 @@
+{
+  "version": "content-1",
+  "seed": 42,
+  "word_limit": 60000,
+  "char_limit": 40000,
+  "max_chars": 4096,
+  "alpha": 1.0,
+  "C": 1.0,
+  "iterations": 2000,
+  "threads": 1,
+  "calibration_fraction": 0.2,
+  "calibration": "sigmoid on group-disjoint training subset",
+  "selection": "validation average precision descending, FPR ascending, warm p95 ms ascending, then declaration order",
+  "tie_tolerance": 0.0,
+  "threshold": "maximum validation phishing F1 then fewest FP then highest threshold",
+  "alternative_thresholds": [0.25, 0.75],
+  "warmup": 10,
+  "samples": 200,
+  "candidates": ["nb", "lr", "svm", "lr_char"]
+}

@@ -1,0 +1,67 @@
+:root { font-family: "Segoe UI", sans-serif; color: #edf2ff; background: #090e1c; font-synthesis: none; text-rendering: optimizeLegibility; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; background: radial-gradient(ellipse at 85% 0%, #1b2b4b 0, #0b1121 42%, #090e1c 76%); }
+button { font: inherit; }
+.shell { width: min(1120px, calc(100% - 40px)); margin: 0 auto; padding: 44px 0 32px; }
+.topbar { display: flex; gap: 18px; align-items: center; padding-bottom: 36px; border-bottom: 1px solid #ffffff17; }
+.brand-mark { width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; color: #07111f; font: 700 16px "Segoe UI", sans-serif; background: linear-gradient(135deg, #70e1cf, #77a6ff); box-shadow: 0 8px 30px #55b8d438; }
+.topbar h1 { max-width: 760px; margin: 3px 0 0; font: 600 clamp(16px, 2.6vw, 22px) "Segoe UI", sans-serif; letter-spacing: -.025em; }
+.eyebrow { margin: 0; color: #85a4d8; text-transform: uppercase; font-size: 10px; font-weight: 700; letter-spacing: .15em; }
+.phase-pill { margin-left: auto; border: 1px solid #6bd8c255; border-radius: 999px; padding: 8px 12px; color: #8ce3d2; background: #49cbb410; font-size: 12px; white-space: nowrap; }
+.intro { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding: 42px 0 25px; }
+.intro h2 { margin: 8px 0; font: 600 30px "Segoe UI", sans-serif; letter-spacing: -.04em; }
+.muted { color: #91a0bc; margin: 0; font-size: 14px; }
+.intro button { border: 1px solid #34547b; border-radius: 10px; padding: 11px 16px; color: #dceaff; background: #14223a; cursor: pointer; }
+.intro button:hover:not(:disabled) { background: #1b3151; }
+.intro button:disabled { opacity: .6; cursor: wait; }
+.status-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.status-card, .details-panel { border: 1px solid #263550; border-radius: 14px; background: linear-gradient(145deg, #121d31e8, #0e1729e8); box-shadow: 0 14px 40px #0002; }
+.status-card { min-height: 104px; padding: 22px; display: flex; gap: 15px; align-items: center; }
+.status-card h3 { margin: 0 0 6px; font-size: 14px; font-weight: 500; color: #b5c4dc; }
+.status-value { margin: 0; font: 600 18px "Segoe UI", sans-serif; }
+.status-dot { width: 10px; height: 10px; border-radius: 50%; background: #687b99; box-shadow: 0 0 0 5px #687b991c; }
+.status-dot.ok { background: #51d2a2; box-shadow: 0 0 0 5px #51d2a21e, 0 0 18px #51d2a277; }
+.status-dot.pending { background: #f1c970; box-shadow: 0 0 0 5px #f1c9701e; }
+.status-dot.down { background: #f17481; box-shadow: 0 0 0 5px #f174811c; }
+.details-panel { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; padding: 21px 24px; }
+.details-panel div { display: flex; flex-direction: column; gap: 8px; padding: 4px 20px; border-right: 1px solid #ffffff14; }
+.details-panel div:first-child { padding-left: 0; }
+.details-panel div:last-child { border: 0; }
+.details-panel span { color: #8494af; font-size: 12px; }
+.details-panel strong { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.error-banner { margin: 0 0 16px; padding: 12px 15px; border: 1px solid #8c3e4c; border-radius: 10px; color: #ffc0c7; background: #521e2a77; font-size: 13px; }
+footer { margin-top: 30px; color: #6f7d95; text-align: center; font-size: 12px; }
+@media (max-width: 700px) { .shell { width: min(100% - 28px, 560px); padding-top: 24px; } .topbar { align-items: flex-start; gap: 12px; } .brand-mark { width: 40px; height: 40px; flex: none; } .phase-pill { padding: 6px 9px; } .intro { align-items: flex-start; flex-direction: column; padding-top: 30px; } .status-grid { grid-template-columns: 1fr; } .details-panel { grid-template-columns: 1fr; gap: 14px; } .details-panel div, .details-panel div:first-child { border: 0; padding: 0; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }
+.mailbox-panel {
+  background: var(--surface, #152236);
+  border: 1px solid rgba(128, 154, 181, 0.3);
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin-block: 1rem;
+}
+
+.mailbox-panel form,
+.mailbox-actions,
+.mailbox-panel fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-block: 0.75rem;
+}
+
+.mailbox-panel input:not([type="checkbox"], [type="radio"]),
+.mailbox-panel select {
+  color: inherit;
+  background: var(--surface, #152236);
+  border: 1px solid #668099;
+  border-radius: 6px;
+  padding: 0.45rem;
+  max-width: 100%;
+}
+
+.mailbox-panel .message-row {
+  display: block;
+  width: 100%;
+}

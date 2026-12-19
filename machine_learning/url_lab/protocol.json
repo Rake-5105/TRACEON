@@ -1,0 +1,13 @@
+{
+  "seed": 42, "threads": 2, "calibration_groups": 0.20,
+  "class_order": ["BENIGN", "PHISHING"],
+  "calibration": "training group holdback, sigmoid on positive log-odds clipped at 1e-6",
+  "ranking": "validation average precision descending, FPR ascending, warm p95 ascending, declaration order",
+  "threshold": "validation max phishing F1, then fewer FP then highest threshold",
+  "alternatives": [0.25, 0.75],
+  "validation_diagnostics": ["HTTPS only", "HTTPS www root without query or fragment", "refit without scheme and total length"],
+  "warmup": 20, "timed": 400,
+  "logistic": {"alpha": 1.0, "max_iter": 1000},
+  "forest": {"n_estimators": 100, "max_depth": 12, "min_samples_leaf": 3, "max_features": "sqrt"},
+  "xgboost": {"n_estimators": 120, "max_depth": 5, "learning_rate": 0.1, "tree_method": "hist", "device": "cpu"}
+}

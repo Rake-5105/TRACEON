@@ -1,0 +1,172 @@
+{
+  "code": {
+    "__init__.py": "11944cb8d115f573e22677bab766d97d1c2af99234e7b73a38d93cd26763c138",
+    "features.py": "1509e8677ccd7f465b4c82cf1e1e4ac3b6d9a718f23649c923250507ab2813f9",
+    "grouping.py": "da437a2f1d5d9d2d128494d91f717c16586c2a90c4b61a1add625b54f6623f86",
+    "pipeline.py": "e531b5977cf583d09980b1c30739c1a1a8ef5ebf62edf5d6917d7e43dca233ac",
+    "sources.py": "69d1f654de89b04ddb94afc40c6c9e1ca965900266ed95238a2e3ff0a6c354ac",
+    "uv.lock": "25ccfb44556bc9b329552a774edb58fa21450f0821b301dfea5cdc0f64e6aff4"
+  },
+  "format": 1,
+  "inputs": {
+    "meajor.csv": "5bf5371897ab4e4aa7ac6d8f499869e6c32e4456ed09636731e4069947b69f4f",
+    "phiusiil.csv": "a236549cd369cd80bd478ff8e1779cbf44c58d5c3f79f7a51a1adbed7d06d1c6",
+    "suffixes.dat": "be3c5efd9195a1085de3e1520363d0bce8908752a69790d561fd90a7833f78c6"
+  },
+  "outputs": {
+    "meajor/excluded.jsonl": "c0f41202541cdf53fe29dae3486986760aa212c61fc758b84d56e19741e8efcc",
+    "meajor/membership.jsonl": "033dc90ee9a19dc677e70a7c7c993a39eac8e65550091663e8beb00215e05767",
+    "meajor/preprocessing.json": "471c312928500f0200812d0fe73e81f7cd13cc76810baa19eaeb70906cf419ea",
+    "meajor/test.features.jsonl": "c0f6db372258d2086fbe89a41f316679e57233639f1425dfc8f043c3e938fe8e",
+    "meajor/test.labels.jsonl": "4a244ca988444d2bdc8e4bffdc3d05ffe63276ec1a808a06552e99b1b8f31678",
+    "meajor/train.features.jsonl": "4de748c6a5cd4bba694aad0c5adb65aca0c1cb46d423c093dfe2580d83dc75c7",
+    "meajor/train.labels.jsonl": "d3627ce1d7007dd5492d2fcaa49514b60876ee59e3d4c5efe5f6fd278cffffb6",
+    "meajor/validation.features.jsonl": "7b64c89af867c5729cb6505c1f5ce0c12ba6ed4970326d57955312873efc4b86",
+    "meajor/validation.labels.jsonl": "c1ed97ba67640280aa7e5fce2e39312af3fbceb9255fa753f9e6b358458d474e",
+    "phiusiil/excluded.jsonl": "c976020bf9ccc5dcee374258eec345b0fcda4d920eb7e5fd9b64b5f33c194775",
+    "phiusiil/membership.jsonl": "2b3b063f08cc687a01618d75ca933d21b803de387dbd3a8c0ed443bb07caefba",
+    "phiusiil/preprocessing.json": "23675b590dbc8d22e5ce975a3d5569e6a0bcd0de4473c3fc40b899cac4b2cff5",
+    "phiusiil/test.features.jsonl": "1e7045d4cbad0eab8dcba86fcce48efa3bafc0d4c808920fc945a6a57faba7dd",
+    "phiusiil/test.labels.jsonl": "3617863d26315ecbc6f91268f52c73c360d39560ccc7d30ed3becfcd6e2384e6",
+    "phiusiil/train.features.jsonl": "aa1003fafcc8fd417cc4c90cd66fcaebd1dca079be1a30623ae9c019578cb355",
+    "phiusiil/train.labels.jsonl": "68846184ba13c856b1c9800b48f150e6494951fe9689994d4fe81a5790321a96",
+    "phiusiil/validation.features.jsonl": "4c080696e7f861bd6bb176fc8f92e6e700ca4d005cc31cdb172fd2a020038bd1",
+    "phiusiil/validation.labels.jsonl": "ad593193dd6ede51d73d57ffad5705ddf2511582b7f33d3053840c332b0b0aa9"
+  },
+  "python": "3.12.10",
+  "results": {
+    "meajor": {
+      "audit": {
+        "cross_split_keys": 0,
+        "duplicate_rows": 0,
+        "identities_checked": 99560,
+        "keys_checked": 243019
+      },
+      "conflicting_identities": 0,
+      "dropped": {
+        "duplicate": 4172,
+        "empty": 25,
+        "low_information": 488,
+        "missing_body": 1,
+        "outside_time_window": 1094,
+        "source_bridge": 3344,
+        "unknown_label_or_source": 1
+      },
+      "groups": 62728,
+      "joins": {
+        "body": 2844,
+        "content": 4304,
+        "near": 8825,
+        "thread": 28375
+      },
+      "largest_group": 2219,
+      "missing": {
+        "body": 1,
+        "label": 1,
+        "source": 1,
+        "subject": 1455
+      },
+      "partitions": {
+        "test": {
+          "reported_benign": 19321,
+          "reported_phishing": 23114
+        },
+        "train": {
+          "reported_benign": 26629,
+          "reported_phishing": 16413
+        },
+        "validation": {
+          "reported_benign": 11099,
+          "reported_phishing": 2984
+        }
+      },
+      "raw": 108685,
+      "raw_labels": {
+        "0.0": 60650,
+        "1.0": 48034,
+        "unknown": 1
+      },
+      "retained": 99560,
+      "sources": {
+        "trec5": {
+          "0.0": 29929,
+          "1.0": 19654
+        },
+        "trec6": {
+          "0.0": 11208,
+          "1.0": 3797
+        },
+        "trec7": {
+          "0.0": 19513,
+          "1.0": 24583
+        },
+        "unknown": {
+          "unknown": 1
+        }
+      },
+      "year_ranges": {
+        "test": [
+          2007,
+          2007
+        ],
+        "train": [
+          1995,
+          2005
+        ],
+        "validation": [
+          1992,
+          2006
+        ]
+      }
+    },
+    "phiusiil": {
+      "audit": {
+        "cross_split_keys": 0,
+        "duplicate_rows": 0,
+        "identities_checked": 235370,
+        "keys_checked": 201774
+      },
+      "conflicting_identities": 0,
+      "dropped": {
+        "duplicate": 425
+      },
+      "groups": 196940,
+      "joins": {
+        "path": 361,
+        "site": 38494
+      },
+      "largest_group": 3500,
+      "missing": {},
+      "partitions": {
+        "test": {
+          "legitimate_url": 20227,
+          "phishing_url": 15078
+        },
+        "train": {
+          "legitimate_url": 94395,
+          "phishing_url": 70364
+        },
+        "validation": {
+          "legitimate_url": 20228,
+          "phishing_url": 15078
+        }
+      },
+      "raw": 235795,
+      "raw_labels": {
+        "0": 100945,
+        "1": 134850
+      },
+      "retained": 235370,
+      "sources": {
+        "phiusiil": {
+          "0": 100945,
+          "1": 134850
+        }
+      },
+      "year_ranges": {}
+    }
+  },
+  "schema": "1.0.0",
+  "seed": 20261216,
+  "snapshot": "34cdf538d403acc7"
+}

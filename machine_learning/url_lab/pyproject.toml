@@ -1,0 +1,17 @@
+[project]
+name = "offline-url-research"
+version = "1.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "scikit-learn==1.10.0", "numpy==2.5.5", "scipy==1.18.1",
+  "psutil==7.2.2", "threadpoolctl==3.8.0", "xgboost>=3,<4",
+]
+
+[dependency-groups]
+dev = ["pytest>=9,<10", "ruff>=0.15,<1"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+extend = "../pyproject.toml"

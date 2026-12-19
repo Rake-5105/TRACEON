@@ -1,0 +1,71 @@
+# Proposed API specification
+
+The product API remains a conceptual versioned REST contract; exact schemas and provider callback formats are finalized in their implementation phases. Base path `/api/v1`. JSON uses UTC RFC 3339 timestamps and opaque UUIDs. All product endpoints require authentication unless a provider callback/challenge is explicitly designed otherwise. Enforce tenant and mailbox authorization server-side; never trust tenant IDs supplied by clients.
+
+## Implemented Phase 01 development API
+
+The running local API currently implements only the following bearer-token-protected development routes. The token is generated in the ignored `.env`; Vite injects it server-side for same-origin development proxy calls. This is a single-user development control, not production authentication, user identity, tenant authorization, or a production API contract.
+
+| Method and path | Behavior |
+|---|---|
+| `GET /api/v1/health/live` | Process liveness only; does not depend on PostgreSQL or Redis. |
+| `GET /api/v1/health/ready` | Verifies actual PostgreSQL and Redis connectivity; returns 503 when either required dependency is unavailable. The response reports only safe available/unavailable statuses. |
+| `GET /api/v1/version` | Returns the official project title and application version. |
+
+The API validates configuration at startup, returns a request correlation ID and uses a sanitized standard error envelope. Interactive OpenAPI docs are enabled only in development. No mailbox, email, evidence, investigation, or WebSocket endpoint is implemented in Phase 01.
+
+## Resource groups
+
+| Method and path | Purpose / authorization |
+|---|---|
+| `POST /auth/session`, `DELETE /auth/session` | Establish/end app session; CSRF protection for cookie sessions. |
+| `GET /mailboxes` | List only caller-authorized mailboxes and health. |
+| `POST /mailboxes/connect/{provider}` | Begin provider OAuth; bind state, PKCE and initiating user/tenant. |
+| `GET /mailboxes/oauth/{provider}/callback` | Validate state, complete consent and store encrypted token. |
+| `POST /mailboxes/{id}/pause`, `/resume`, `/disconnect` | Manage monitor state; disconnect revokes token/subscription where supported. |
+| `GET /mailboxes/{id}/health` | Connector health, last sync, subscription expiry and lag. |
+| `POST /ingest/eml` | Bounded single EML intake; return acquisition/job IDs. |
+| `POST /ingest/eml/bulk` | Bounded manifest/upload; per-item result and partial failure. |
+| `GET /emails`, `GET /emails/{id}` | Authorized metadata, sanitized preview, acquisition and analysis state. Never return raw body by default. |
+| `GET /emails/{id}/verdicts` | Versioned preliminary/final/reassessment verdicts and evidence provenance. |
+| `POST /emails/{id}/reanalyze` | Authorized queue request with policy/reason and idempotency key. |
+| `GET /cases`, `POST /cases`, `GET /cases/{id}`, `POST /cases/{id}/events` | Case lifecycle and append-only events. |
+| `GET /campaigns`, `GET /campaigns/{id}` | Explainable investigative graph and node/edge provenance. |
+| `GET /evidence/{id}/verify` | Verify stored object digest/manifest and return scope/limitations. |
+| `POST /evidence/{id}/export` | Authorized audited export; issue short-lived download grant. |
+| `GET /models`, `GET /system/health` | Restricted model/runtime status and redacted service health. |
+| `GET /audit` | Tenant/role filtered audit events. |
+| `POST /responses/{id}/approve`, `POST /responses/{id}/execute` | Separate approval and execution permissions; policy, idempotency and provider scope checked. |
+| `POST /webhooks/google/pubsub` | Authenticate Pub/Sub push, validate subscription and persist event before success acknowledgement. |
+| `POST /webhooks/microsoft/notifications` | Handle Graph validation handshake and notifications; validate client state/resource/subscription binding; durable enqueue. |
+
+## Async operations and live updates
+
+Ingestion and investigation return `202 Accepted` with `job_id`, state and status link; do not hold a webhook open for analysis. Expose job state by authorized polling. WebSocket `/api/v1/stream` authenticates session, subscribes only to authorized tenant/mailbox IDs, emits minimal event IDs/state after DB commit, and requires reconnect plus REST resync. Never stream raw email or tokens. Apply heartbeat, backpressure, expiry and authorization re-check.
+
+## Common behavior
+
+Use stable error envelope `{code, message, request_id, retryable}` with sanitized details. `401` unauthenticated, `403` unauthorized, `404` absent or intentionally concealed, `409` duplicate/state conflict, `413` payload too large, `422` invalid input, `429` rate limited, `5xx` service failure. Use `Idempotency-Key` for uploads, reanalysis and response actions. Pagination uses opaque cursors. Apply upload size limits, MIME checks and request timeouts. No secrets in errors or query strings.
+
+## Webhook safety
+
+Provider endpoints are not general upload routes. Verify signatures/tokens/challenges according to official provider specs, TLS at ingress, content type, size, freshness, subscription identity and replay IDs. Persist durable event before returning success. Callback payload is only a sync signal; worker fetches canonical changes through the provider connector. Reject unknown subscription/account mapping. Rate-limit and audit failures without logging private payloads.
+
+## Contract versioning
+
+OpenAPI schema and generated clients, if adopted, become implementation artifacts in the phase that implements the API. Breaking API changes require explicit versioning and documented migration. This blueprint is conceptual and has not been validated against a running service.
+# Phase 06 local mailbox endpoints
+
+The frontend uses the existing same-origin proxy and its development bearer. Each mailbox operation additionally derives owner identity from the local cookie. POST requests require the configured browser origin and, after login, the `X-Mailbox-CSRF` token from the session response. Callback GET requests use the loopback API URL directly, with the local session and one-use OAuth state. Errors return sanitized codes.
+
+| Method and path under `/api/v1/mailboxes` | Purpose |
+|---|---|
+| GET `/session` | Setup status and, when signed in, owned connection status and CSRF value |
+| POST `/login`, `/logout` | Local owner session lifecycle |
+| POST `/connect` | Start provider consent or test an authorized local IMAP profile |
+| GET `/oauth/{provider}/callback` | One-use Gmail or Graph callback; redirect to clean local UI |
+| POST `/{id}/inbox` | Five by default and ten maximum; returns short-lived selection handles |
+| POST `/{id}/acquire` | Fetch a selected handle, report transient acquisition and optional experimental analysis |
+| POST `/{id}/disconnect` | Block local access and discard active credentials and handles |
+
+Acquisition exposes duplicate status, timing, message size and parser/representation metadata. Provider credentials, message bytes, and evidence digests stay server-side. See [implementation and limits](PHASE_06_REPORT.md).

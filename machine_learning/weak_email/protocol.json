@@ -1,0 +1,13 @@
+{
+  "profile": "meajor_weak_v1",
+  "seed": 42,
+  "folds": {"A": 0.60, "B": 0.10, "C": 0.15, "D_select": 0.075, "D_threshold": 0.075},
+  "content_candidates": ["nb", "lr", "svm"],
+  "fusion_variants": ["content_url", "content_metadata", "combined"],
+  "content_rank": "highest D_select average precision, then lowest warm p95",
+  "threshold_rule": "maximize D_threshold publisher-positive F1, then minimize false positives",
+  "links_per_email": 64,
+  "threads": 1,
+  "benchmark_messages": 120,
+  "target": ["REPORTED_BENIGN", "REPORTED_POSITIVE"]
+}
