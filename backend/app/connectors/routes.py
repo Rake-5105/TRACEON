@@ -9,6 +9,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy import select
 
+from app import attachments
 from app.core.auth import require_dev_api_token
 from app.forensics.schema import settings as forensic_settings
 
@@ -58,11 +59,17 @@ class ForensicConsent(Input):
     enabled: bool
 
 
+class AttachmentConsent(ForensicConsent):
+    ocr: bool = False
+
+
 class Fetch(Input):
     handle: str = Field(pattern=r"^[a-zA-Z0-9_-]{32}$")
     experimental: bool = False
     forensic: bool = False
     infrastructure: bool = False
+    attachments: bool = False
+    attachment_ocr: bool = False
 
 
 def reject(code: str, status: int) -> HTTPException:
@@ -253,7 +260,32 @@ def acquire(request: Request, cid: ConnectionId, body: Fetch) -> Secret:
         body.experimental,
         forensic=body.forensic,
         infrastructure=body.infrastructure,
+        attachment_scan=body.attachments,
+        attachment_ocr=body.attachment_ocr,
     )
+
+
+@router.get("/{cid}/attachments")
+def static_status(request: Request, cid: ConnectionId) -> Secret:
+    svc, owner = acting(request)
+    with svc.db.connect() as conn:
+        svc.alive(conn, owner)
+        row = svc.connection(conn, owner, cid)
+        if row["status"] != "connected":
+            return {"enabled": False, "ocr": False}
+        return attachments.preferences(conn, cid, row["generation"])
+
+
+@router.post("/{cid}/attachments")
+def static_consent(request: Request, cid: ConnectionId, body: AttachmentConsent) -> Secret:
+    svc, owner = acting(request, mutate=True)
+    return attachments.configure(svc, owner, cid, body.enabled, body.ocr)
+
+
+@router.get("/{cid}/attachments/{rid}")
+def static_detail(request: Request, cid: ConnectionId, rid: ConnectionId) -> Secret:
+    svc, owner = acting(request)
+    return attachments.detail(svc, owner, cid, rid)
 
 
 @router.get("/{cid}/infrastructure")

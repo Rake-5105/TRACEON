@@ -1,0 +1,30 @@
+services:
+  attachment-scanner:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.attachments
+    network_mode: none
+    read_only: true
+    init: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    cpus: 1
+    pids_limit: 24
+    ulimits:
+      nofile:
+        soft: 64
+        hard: 64
+      core: 0
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=8m,mode=1777"]
+    volumes:
+      - attachment-channel:/run/traceon-static
+    restart: unless-stopped
+  monitoring-worker:
+    environment:
+      TRACEON_ATTACHMENT_SOCKET: /run/traceon-static/scan.sock
+    volumes:
+      - attachment-channel:/run/traceon-static:ro
+volumes:
+  attachment-channel:

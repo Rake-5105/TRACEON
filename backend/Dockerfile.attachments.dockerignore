@@ -1,0 +1,4 @@
+**
+!backend/static_scan/
+!backend/static_scan/*.py
+!backend/app/features.py

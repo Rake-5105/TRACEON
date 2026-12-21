@@ -3,6 +3,8 @@
 import base64
 import os
 import time
+from email import policy
+from email.parser import BytesParser
 from functools import lru_cache
 from pathlib import Path
 
@@ -50,13 +52,24 @@ def provider(request):
     suffix = b"alternate representation" if key.endswith("-changed") else b""
     if os.getenv("P10_FIXTURE_DATA"):
         suffix += b' <a href="https://89.160.20.112/fixture">Local lookup only</a>'
+    raw = LOCAL_MIME + suffix
+    if os.getenv("TRACEON_ATTACHMENT_SOCKET"):
+        message = BytesParser(policy=policy.default).parsebytes(raw)
+        message.add_attachment(
+            b"https://example.org/static-fixture",
+            maintype="text",
+            subtype="plain",
+            filename="fixture.txt",
+        )
+        message.set_boundary("traceon-phase11-fixture-boundary")
+        raw = message.as_bytes()
     return httpx.Response(
         200,
         json={
             "id": key,
             "labelIds": ["INBOX", "UNREAD"],
             "internalDate": "1797696001000",
-            "raw": base64.urlsafe_b64encode(LOCAL_MIME + suffix).decode().rstrip("="),
+            "raw": base64.urlsafe_b64encode(raw).decode().rstrip("="),
         },
     )
 

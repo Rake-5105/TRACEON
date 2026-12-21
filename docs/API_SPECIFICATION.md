@@ -120,3 +120,7 @@ All endpoints use the existing local development bearer and scoped mailbox owner
 | GET `/{connection}/infrastructure/{result}` | Read the authorized occurrence record, status, eligible count, source versions and scoped local estimates. Current session, mailbox identity, generation and consent govern lookup. |
 
 Committed activity carries at most an infrastructure result ID and status. Current local data is returned only when its edition/digest matches the original evaluation. Old source versions, missing or stale databases, absence of authorized lookup, and excluded observations each have explicit status. No general IP query, refresh or export route is provided. See the [evidence contract](INFRASTRUCTURE_SPEC.md).
+
+## Phase 11 static attachment routes
+
+Under `/api/v1/mailboxes`, GET and POST `/{cid}/attachments` view and change generation-scoped `enabled` and `ocr` preferences. POST requires the test-account acknowledgement, local owner session, authorized origin and CSRF. `POST /{cid}/acquire` optionally accepts `attachments` and `attachment_ocr`. Activity and acquisition responses expose a minimal `attachments` reference. GET `/{cid}/attachments/{rid}` decrypts the scoped structured result after owner authorization. There is no raw download or clickable URL response.

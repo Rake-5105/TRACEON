@@ -37,3 +37,7 @@ The design assumes the host, database and key-management layer may be misconfigu
 ## Residual risks and validation
 
 OAuth scopes/public app verification, provider availability/quotas, malicious file parser zero-days, cloud/host compromise, GeoIP error, TI disclosure, dataset bias/label noise and model drift remain. Before deployment, map controls to implementation, perform abuse-case testing and security review, document data retention/consent, and review findings. This document is a design baseline, not a completed security assessment.
+
+## Phase 11 scanner boundary
+
+Threats include malformed parser input, archive traversal and expansion, active documents, QR payload leakage, slow jobs, compromised helpers and forged scan responses. The network-denied non-root scanner, single job, child kill, bounded MIME/ZIP/image/PDF limits, generated anonymous scratch, strict allowlisted replies, source hash binding, encrypted findings and owner-scoped API reduce those risks. A scanner crash or limit yields incomplete coverage. No static finding establishes benignness. See the [Phase 11 static contract](ATTACHMENT_ANALYSIS_SPEC.md).

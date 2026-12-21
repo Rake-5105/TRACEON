@@ -8,6 +8,8 @@ Phase 09 adds offline, opt-in header and authentication forensics for local EML 
 
 Phase 10 adds local IP infrastructure lookup and an offline world map. Use the [GeoLite setup guide](docs/GEOLOCATION_SETUP.md) and [Phase 10 report](docs/PHASE_10_REPORT.md).
 
+Phase 11 adds opt-in isolated static attachment analysis, raster OCR and QR detection. See the [setup guide](docs/ATTACHMENT_ANALYSIS_SETUP.md) and [implementation report](docs/PHASE_11_REPORT.md).
+
 ## Project design
 
 Read [permanent agent instructions](AGENTS.md), [project context](docs/PROJECT_CONTEXT.md), [requirements](docs/REQUIREMENTS.md), [architecture](docs/ARCHITECTURE.md), [technology assessment](docs/TECHNOLOGY_ASSESSMENT.md), and [roadmap](docs/ROADMAP.md). The `docs/` directory specifies security, data, APIs, connectors, ML research, evidence handling, and acceptance criteria.

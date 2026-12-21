@@ -11,7 +11,10 @@ from argon2 import PasswordHasher
 from cryptography.fernet import Fernet
 
 
-def init(path: Path, owner: str) -> None:
+def init(
+    path: Path, owner: str, origin: str = "http://localhost:5174",
+    callback_origin: str = "http://localhost:8001",
+) -> None:
     if not sys.stdin.isatty() or not sys.stderr.isatty():
         raise ValueError("Use a local interactive terminal")
     if re.fullmatch(r"[a-z][a-z0-9_-]{2,63}", owner) is None:
@@ -30,8 +33,8 @@ def init(path: Path, owner: str) -> None:
     with target.open("x", encoding="utf8") as handle:
         json.dump(
             dict(
-                origin="http://localhost:5174",
-                callback_origin="http://localhost:8001",
+                origin=origin,
+                callback_origin=callback_origin,
                 owners={owner: PasswordHasher().hash(password)},
                 gmail=None,
                 graph=None,
@@ -48,9 +51,11 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--private-dir", type=Path, required=True)
     parser.add_argument("--owner", default="local-owner")
+    parser.add_argument("--origin", default="http://localhost:5174")
+    parser.add_argument("--callback-origin", default="http://localhost:8001")
     args = parser.parse_args()
     try:
-        init(args.private_dir, args.owner)
+        init(args.private_dir, args.owner, args.origin, args.callback_origin)
     except OSError:
         raise SystemExit("Could not write private configuration.") from None
     except ValueError as exc:

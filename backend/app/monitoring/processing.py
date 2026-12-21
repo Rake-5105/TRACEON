@@ -7,6 +7,7 @@ import time
 from sqlalchemy import Connection, insert, select, update
 from sqlalchemy.engine import RowMapping
 
+from app import attachments as static
 from app.connectors.contract import Acquired, MessageRef, Secret, Unavailable
 from app.connectors.schema import connections
 from app.connectors.store import Mailboxes, utc
@@ -258,8 +259,23 @@ class Processor:
             acquired_at = utc()
             fetch_ms = round((time.perf_counter() - started) * 1000, 2)
             _, digest, parse_ms, links = self.svc.inspect_message(message)
+            with self.db.connect() as conn:
+                preference = static.preferences(conn, cid, generation)
+            scanned = (
+                static.scan(message.mime, preference["ocr"]) if preference["enabled"] else None
+            )
             return self.finish(
-                job, reference, message, digest, acquired_at, started_at, fetch_ms, parse_ms, links
+                job,
+                reference,
+                message,
+                digest,
+                acquired_at,
+                started_at,
+                fetch_ms,
+                parse_ms,
+                links,
+                scanned,
+                preference["ocr"],
             )
         except Unavailable as error:
             return self.failed(job, error)
@@ -275,6 +291,8 @@ class Processor:
         fetch_ms: float,
         parse_ms: float,
         links: tuple[str, ...],
+        scanned: Secret | None,
+        ocr: bool,
     ) -> str:
         cid, generation = job["connection"], job["generation"]
         with self.db.begin() as conn:
@@ -328,12 +346,28 @@ class Processor:
                     links,
                     generation=generation,
                 )
+            static_ref: Secret | None = None
+            static_created = False
+            if scanned is not None and static.preferences(conn, cid, generation) == {
+                "enabled": True,
+                "ocr": ocr,
+            }:
+                static_ref, static_created = static.save(
+                    conn,
+                    self.svc,
+                    cid,
+                    acquisition,
+                    generation,
+                    scanned,
+                    ocr,
+                )
             # Retry and repeated provider hints never create duplicate verdict/alert records.
             if (
                 created
                 or new_result
                 or forensic_created
                 or geo_created
+                or static_created
                 or state["experimental"]
                 and verdict not in VERDICTS
             ):
@@ -347,6 +381,7 @@ class Processor:
                     observations=summary,
                     **({"forensic": forensic_ref} if forensic_ref else {}),
                     **({"infrastructure": geo_ref} if geo_ref else {}),
+                    **({"attachments": static_ref} if static_ref else {}),
                     provider_time=message.received,
                     discovered_at=job["discovered_at"],
                     retrieved_at=acquired_at,

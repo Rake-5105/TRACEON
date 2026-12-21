@@ -69,3 +69,7 @@ Raw MIME, exact header bytes, message bodies and attachments remain in memory. T
 ## Phase 10 infrastructure privacy
 
 Lookups are offline by default and require explicit EML or test mailbox consent. Workers and reads check mailbox scope and connection generation. Ineligible and unverified indicators are blocked at the relevant lookup boundary. DNS, RDAP, remote map tiles, URL requests and target contact are unavailable. Owner-installed MMDB files mount read-only and are excluded from Git and worker build context. Stored output is limited to encrypted occurrence evidence and source status. Shared process caches contain only normalized lookup values bounded by source version, TTL and size.
+
+## Phase 11 attachment processing
+
+Complex parsing is confined to a network-denied non-root Linux helper with a read-only root, resource limits and a narrowly mounted Unix socket. No source content is sent to network services or executed. Raw content and OCR/QR payloads are transient; validated, redacted findings are scoped and encrypted before retention. See the [scanner boundary and evidence contract](ATTACHMENT_ANALYSIS_SPEC.md).

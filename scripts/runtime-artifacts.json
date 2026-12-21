@@ -1,0 +1,11 @@
+{
+  "profile": "meajor_weak_v1",
+  "files": [
+    {"path":"datasets/private/phase045b/experiments/weak-v1/lock.json","sha256":"0def8bc85531057e8b88ddea2223d5c330261d87a7b987bcd68d399a4e1d4a32"},
+    {"path":"datasets/private/phase045b/experiments/weak-v1/content.json","sha256":"ec6487510af8df7a0ce4d9da64df167334988f0847264fe2477f7d608d7f9856"},
+    {"path":"datasets/private/phase045b/experiments/weak-v1/fusion.json","sha256":"b0e422d4b86b6f554d68f2f4ebef7e76750813d261f5409a94b8da09ff3017f8"},
+    {"path":"models/url/phi-v1/lock.json","sha256":"56f61b32baaf30dac2bb4dacb1c85dd49b273b4a85e058293fc4a7dde46c20f0"},
+    {"path":"models/url/phi-v1/bundle.json","sha256":"6d9813b210540d5babad99aefe873901cf42cd98fcf2fece975b51658812d0e8"},
+    {"path":"datasets/raw/suffixes.dat","sha256":"be3c5efd9195a1085de3e1520363d0bce8908752a69790d561fd90a7833f78c6"}
+  ]
+}

@@ -4,7 +4,8 @@ param(
     [ValidateSet('prepare','api','frontend','monitor','worker','status','stop-worker','tests','integration')]
     [string]$Action,
     [switch]$Research,
-    [switch]$Geo
+    [switch]$Geo,
+    [switch]$StaticAttachments
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -31,10 +32,14 @@ try {
         $files = @('-f', 'compose.yaml', '-f', 'compose.phase07.yaml')
         if ($Research) { $files += @('-f', 'compose.phase07-research.yaml') }
         if ($Geo) { $files += @('-f', 'compose.phase10.yaml') }
+        if ($StaticAttachments) { $files += @('-f', 'compose.phase11.yaml') }
         if ($Action -eq 'worker') {
             $protected = & $phase06 -Action config
             $env:PHASE07_PRIVATE_DIR = Split-Path -Parent $protected
             Invoke-CheckedDocker compose @files config --quiet
+            if ($StaticAttachments) {
+                Invoke-CheckedDocker compose @files up -d --build --no-deps attachment-scanner
+            }
             Invoke-CheckedDocker compose @files up -d --build --wait monitoring-worker
         } elseif ($Action -eq 'stop-worker') {
             Invoke-CheckedDocker compose @files stop monitoring-worker

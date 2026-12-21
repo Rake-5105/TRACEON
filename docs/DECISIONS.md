@@ -109,3 +109,9 @@ These sources support the specific limits summarized in the connector and forens
 - D-048. Use pinned maxminddb 3.3.0 with independent local City/Country and ASN datasets supplied by the owner. Install via immutable version files and atomic manifest publication. Use a read-only worker bind, per-process readers and bounded cache. Fail closed on unavailable/stale assets, with no external fallback.
 - D-049. Store encrypted acquisition-scoped occurrence provenance, source versions and original status. Keep vendor estimates out of durable storage and bind authorized detail lookup to the same healthy source versions. Add the Natural Earth offline area view without a remote map dependency.
 - D-050. Defer DNS and RDAP. Keep existing model behavior and earlier live acceptance gates.
+
+## Phase 11 attachment analysis
+
+- D-051. Use a Linux helper with no network, credentials or host binds. Pass bounded MIME over a private Unix socket. Use a single slot and a per-scan subprocess with capped CPU, memory, time and reply.
+- D-052. Opt in by connection generation, with separate OCR choice, or via an explicit single-message request. Publish a minimal reference alongside acquisition and keep raw files, decoded payloads and full OCR strings transient.
+- D-053. Use Tesseract with the Debian English model and pinned Pillow, ZXing-C++, pypdf, filetype and defusedxml. Keep URL normalization shared and defer scoring of attachment URLs inside the pinned research engine until an explicitly scoped interface is validated.

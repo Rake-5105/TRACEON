@@ -2,13 +2,17 @@
 param(
     [Parameter(Mandatory)][ValidateSet('install','init','migrate','api','frontend','tests','integration','health','config','monitor')]
     [string]$Action,
-    [ValidatePattern('^[a-z][a-z0-9_-]{2,63}$')][string]$Owner = 'local-owner'
+    [ValidatePattern('^[a-z][a-z0-9_-]{2,63}$')][string]$Owner = 'local-owner',
+    [string]$PrivateDir,
+    [ValidateRange(1024,65535)][int]$ApiPort = 8001,
+    [ValidateRange(1024,65535)][int]$BrowserPort = 5174
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $backend = Join-Path $root 'backend'
 $python = Join-Path $backend 'phase06\.venv\Scripts\python.exe'
-$private = Join-Path $env:LOCALAPPDATA 'EmailThreatPlatform-Phase06'
+$private = if ($PrivateDir) { [IO.Path]::GetFullPath($PrivateDir) }
+           else { Join-Path $env:LOCALAPPDATA 'EmailThreatPlatform-Phase06' }
 $oldPrivate = $env:MAILBOX_PRIVATE_DIR
 $oldCache = $env:UV_CACHE_DIR
 $oldBytecode = $env:PYTHONDONTWRITEBYTECODE
@@ -59,8 +63,8 @@ try {
     } elseif ($Action -eq 'health') {
         & $python -B -c 'import httpx; from app.core.config import get_settings; headers={"Authorization":"Bearer "+get_settings().dev_api_token.get_secret_value()}; r=httpx.get("http://127.0.0.1:8001/api/v1/health/ready",headers=headers,timeout=8); print(r.text); r.raise_for_status()'
     } elseif ($Action -eq 'frontend') {
-        $env:VITE_API_PROXY_TARGET = 'http://127.0.0.1:8001'
-        $env:FRONTEND_PORT = '5174'
+        $env:VITE_API_PROXY_TARGET = "http://127.0.0.1:$ApiPort"
+        $env:FRONTEND_PORT = [string]$BrowserPort
         & (Join-Path $PSScriptRoot 'frontend-npm.ps1') run dev
     } elseif ($Action -eq 'migrate') {
         & $python -B -c 'from dotenv import load_dotenv; from alembic.config import main; load_dotenv("../.env"); main(argv=["upgrade","head"])'
@@ -77,7 +81,8 @@ try {
     } else {
         Protect-LocalConnectorDirectory
         if ($Action -eq 'init') {
-            & $python -B -m app.connectors.provision --private-dir $private --owner $Owner
+            & $python -B -m app.connectors.provision --private-dir $private --owner $Owner `
+                --origin "http://localhost:$BrowserPort" --callback-origin "http://localhost:$ApiPort"
         } elseif ($Action -eq 'config') {
             Write-Output (Join-Path $private 'connectors.json')
         } else {
@@ -85,7 +90,7 @@ try {
             if ($Action -eq 'monitor') {
                 & $python -B -c 'import runpy; from dotenv import load_dotenv; load_dotenv("../.env"); runpy.run_module("app.monitoring.runner", run_name="__main__")'
             } else {
-                & $python -B -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --no-access-log --no-proxy-headers --ws-max-size 4096 --ws-max-queue 4
+                & $python -B -m uvicorn app.main:app --host 127.0.0.1 --port $ApiPort --no-access-log --no-proxy-headers --ws-max-size 4096 --ws-max-queue 4
             }
         }
     }

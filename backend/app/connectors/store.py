@@ -17,6 +17,7 @@ from sqlalchemy.dialects.sqlite import Insert as SQLiteInsert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Connection, RowMapping
 
+from app import attachments as static
 from app.features import VERSION, parse_message
 
 from .accounts import profiles
@@ -629,6 +630,8 @@ class Mailboxes:
         *,
         forensic: bool = False,
         infrastructure: bool = False,
+        attachment_scan: bool = False,
+        attachment_ocr: bool = False,
     ) -> Secret:
         key = digest(token)
         with self.db.connect() as conn:
@@ -667,6 +670,7 @@ class Mailboxes:
         acquired_at = utc()
         acquisition_ms = (time.perf_counter() - fetched) * 1000
         parsed, sha, parse_ms, links = self.inspect_message(message)
+        scanned = static.scan(message.mime, attachment_ocr) if attachment_scan else None
         analysis: Secret = {"status": "disabled" if not score else "unavailable"}
         inference_ms = None
         with self.db.begin() as conn:
@@ -730,7 +734,20 @@ class Mailboxes:
                     generation=generation,
                     manual=True,
                 )
-            if created or new_result or forensic_created or geo_created:
+            static_ref: Secret | None = None
+            static_created = False
+            if scanned is not None:
+                static_ref, static_created = static.save(
+                    conn,
+                    self,
+                    cid,
+                    acquisition,
+                    generation,
+                    scanned,
+                    attachment_ocr,
+                    manual=True,
+                )
+            if created or new_result or forensic_created or geo_created or static_created:
                 from app.monitoring.service import event
 
                 event(
@@ -742,6 +759,7 @@ class Mailboxes:
                     observations=summary,
                     **({"forensic": forensic_ref} if forensic_ref else {}),
                     **({"infrastructure": geo_ref} if geo_ref else {}),
+                    **({"attachments": static_ref} if static_ref else {}),
                     retrieval_ms=round(acquisition_ms, 2),
                     parse_ms=round(parse_ms, 2),
                     inference_ms=inference_ms,
@@ -758,6 +776,7 @@ class Mailboxes:
             analysis=analysis,
             forensic=forensic_ref,
             infrastructure=geo_ref,
+            attachments=static_ref,
             timing_ms=dict(
                 acquisition=round(acquisition_ms, 2),
                 parsing=round(parse_ms, 2),

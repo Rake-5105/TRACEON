@@ -139,3 +139,7 @@ Manual acquisition and the leased, provider-neutral worker pass the same acquire
 ## Phase 10 offline infrastructure lookup
 
 The acquisition service and Linux worker reuse Phase 09 routing observations and Phase 04 URL parsing. Explicit consent enables bounded MMDB lookup. The existing acquisition transaction isolates optional enrichment via a savepoint and publishes only committed references. The authorized detail endpoint supplies independently versioned location and network context to the local world outline. The data sources and cache have no network fallback. [Infrastructure contract](INFRASTRUCTURE_SPEC.md)
+
+## Phase 11 isolated static scanner
+
+The mailbox worker submits a bounded copy of already acquired test MIME after consent and commits only derived results after existing generation/lease checks. The helper runs with no network namespace connectivity and supervises a per-request process with time, CPU, scratch and memory bounds. The worker shares a Unix socket channel without granting mailbox credentials. The existing authorized detail and WebSocket activity model surfaces the result reference. [Boundary and limits](ATTACHMENT_ANALYSIS_SPEC.md)

@@ -1,4 +1,9 @@
-param([switch]$SkipFrontend)
+param(
+    [switch]$SkipFrontend,
+    [switch]$EnvOnly,
+    [ValidateRange(1024,65535)][int]$PostgresPort = 5433,
+    [ValidateRange(1024,65535)][int]$RedisPort = 6380
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -21,13 +26,13 @@ if (-not (Test-Path -LiteralPath '.env')) {
     $apiToken = [Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(48)).TrimEnd('=').Replace('+', '-').Replace('/', '_')
     $content = @(
         'APP_ENV=development', 'APP_VERSION=0.1.0', 'API_PORT=8000', 'FRONTEND_PORT=5173',
-        'POSTGRES_PORT=5433', 'REDIS_PORT=6380', 'POSTGRES_DB=email_threat',
+        "POSTGRES_PORT=$PostgresPort", "REDIS_PORT=$RedisPort", 'POSTGRES_DB=email_threat',
         'POSTGRES_BOOTSTRAP_USER=local_bootstrap', "POSTGRES_BOOTSTRAP_PASSWORD=$bootstrapPassword",
         'APP_DB_USER=email_app', "APP_DB_PASSWORD=$appPassword", "REDIS_PASSWORD=$redisPassword",
-        "DATABASE_URL=postgresql+psycopg://email_app:$appPassword@127.0.0.1:5433/email_threat",
-        "REDIS_URL=redis://:$redisPassword@127.0.0.1:6380/1",
-        "CELERY_BROKER_URL=redis://:$redisPassword@127.0.0.1:6380/0",
-        "CELERY_RESULT_BACKEND=redis://:$redisPassword@127.0.0.1:6380/1",
+        "DATABASE_URL=postgresql+psycopg://email_app:$appPassword@127.0.0.1:$PostgresPort/email_threat",
+        "REDIS_URL=redis://:$redisPassword@127.0.0.1:$RedisPort/1",
+        "CELERY_BROKER_URL=redis://:$redisPassword@127.0.0.1:$RedisPort/0",
+        "CELERY_RESULT_BACKEND=redis://:$redisPassword@127.0.0.1:$RedisPort/1",
         "DEV_API_TOKEN=$apiToken", 'LOG_LEVEL=INFO',
         'CORS_ORIGINS=http://127.0.0.1:5173,http://localhost:5173',
         'VITE_API_PROXY_TARGET=http://127.0.0.1:8000'
@@ -37,6 +42,8 @@ if (-not (Test-Path -LiteralPath '.env')) {
 } else {
     Write-Output 'Existing .env preserved; no credentials were changed.'
 }
+
+if ($EnvOnly) { return }
 
 uv sync --project backend --all-groups --locked
 if ($LASTEXITCODE -ne 0) { throw 'uv dependency installation failed.' }

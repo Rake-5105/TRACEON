@@ -92,3 +92,7 @@ The owner and connection are checked through the existing acquisition-to-mailbox
 ## Phase 10 · Infrastructure evidence
 
 Additive revision `0006_phase10_infrastructure` follows `0005_phase09_forensics`. `mailbox_infrastructure_settings` stores connection ID, generation and local opt-in. `mailbox_infrastructure_result` stores the acquisition FK and encrypted evidence keyed by scoped source context, digest, policy, consent mode and generation. Existing connection/acquisition owner joins protect lookup. The encrypted payload includes observations, original statuses, source digests and timestamps. City and ASN values remain transient. Committed events carry scoped result references. There is no additional database or persistent cache.
+
+## Phase 11 attachment findings
+
+Alembic revision `0007_phase11_attachments` follows `0006_phase10_infrastructure`. `mailbox_attachment_settings` stores consent and OCR choice per current connection generation. `mailbox_attachment_result` links an idempotent result to the acquisition and stores a vault-encrypted derived payload. Ownership joins through the existing acquisition and connection. Scanner output and acquisition references share the existing transactional committed event model.

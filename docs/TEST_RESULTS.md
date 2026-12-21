@@ -237,3 +237,12 @@ The signed replay measured 50 warm samples and the provider fixture measured thr
 - The EML PowerShell demo recorded one eligible and one excluded. No licensed sources were configured, so real data verification was unrun. All 44 frozen artifact digests matched.
 
 See the [Phase 10 report](PHASE_10_REPORT.md) for benchmarks and partial acceptance.
+
+## Phase 11 validation · 21 December 2026
+
+- Backend passed 147 tests with six integration markers deselected. Ruff and strict mypy passed. Frontend TypeScript checks, lint, production build and authenticated Chrome smoke passed.
+- The real PostgreSQL, Redis and Linux Celery rerun passed six tests with 147 deselected. Two fixture mailboxes processed six acquisitions. The opted-in mailbox recorded three encrypted attachment scans and the opted-out mailbox recorded zero.
+- The isolated scanner correctly processed the synthetic OCR/QR image, plain text, PDF, OOXML and nested ZIP; it identified encrypted PDF, malformed Base64 and unsafe ZIP member cases. The separately pinned image also refused truncated multipart and an inert XML DTD. Timeout cleanup and no-network behavior were verified with harmless local probes.
+- The additive migration to `0007_phase11_attachments` passed on an isolated prior schema and was applied locally. All 44 frozen data/model/evaluation hashes matched. Actual provider mailbox tests, scanned-PDF OCR, attachment-specific learned URL scoring and antivirus were unrun or deferred.
+
+See the [Phase 11 report](PHASE_11_REPORT.md) for timings, the initial integration failure and final acceptance.

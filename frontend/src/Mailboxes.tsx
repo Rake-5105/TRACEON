@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Monitoring from "./Monitoring";
+import Attachments, { type AttachmentRef } from "./Attachments";
 import Infrastructure, { type InfrastructureRef } from "./Infrastructure";
 import ForensicAnalysis, { type ForensicRef } from "./ForensicAnalysis";
 import { formatStatus as label } from "./api";
@@ -30,6 +31,7 @@ type Acquisition = {
   duplicate: boolean;
   forensic?: ForensicRef | null;
   infrastructure?: InfrastructureRef | null;
+  attachments?: AttachmentRef | null;
   byte_count: number;
   privacy_mode: string;
   analysis: { status: string; prediction?: Prediction };
@@ -103,6 +105,8 @@ export default function Mailboxes() {
   const [experimental, setExperimental] = useState(false);
   const [forensic, setForensic] = useState(false);
   const [infrastructure, setInfrastructure] = useState(false);
+  const [scanAttachments, setScanAttachments] = useState(false);
+  const [attachmentOcr, setAttachmentOcr] = useState(false);
   const [inboxLimit, setInboxLimit] = useState(5);
   const [active, setActive] = useState("");
   const [expanded, setExpanded] = useState("");
@@ -270,6 +274,8 @@ export default function Mailboxes() {
                 setActive(connection.id); setResult(undefined); setMessages(undefined); setChoice("");
                 setForensic(false);
                 setInfrastructure(false);
+                setScanAttachments(false);
+                setAttachmentOcr(false);
                 const page = await mailbox<{ messages: Selection[] }>(
                   connection.id + "/inbox", { limit: inboxLimit }, session.csrf);
                 setMessages(page.messages);
@@ -319,15 +325,22 @@ export default function Mailboxes() {
           <label><input type="checkbox" checked={infrastructure}
             onChange={event => setInfrastructure(event.target.checked)} />
             Include local infrastructure lookups for this message</label>
+          <label><input type="checkbox" checked={scanAttachments}
+            onChange={e => setScanAttachments(e.target.checked)} /> Scan attachments on this test message</label>
+          <label><input type="checkbox" checked={attachmentOcr && scanAttachments} disabled={!scanAttachments}
+            onChange={e => setAttachmentOcr(e.target.checked)} /> Include raster OCR</label>
           <label><input type="checkbox" checked={experimental} disabled={!session.research}
             onChange={e => setExperimental(e.target.checked)} />
             Experimental analysis {session.research ? "(optional)" : "(unavailable)"}</label>
           <button type="button" disabled={!choice} onClick={() => void run(async () => {
             setResult(undefined);
             setResult(await mailbox<Acquisition>(current.id + "/acquire",
-              { handle: choice, experimental, forensic, infrastructure }, session.csrf));
+              { handle: choice, experimental, forensic, infrastructure, attachments: scanAttachments,
+                attachment_ocr: scanAttachments && attachmentOcr }, session.csrf));
             setForensic(false);
             setInfrastructure(false);
+            setScanAttachments(false);
+            setAttachmentOcr(false);
           })}>Analyse selected test message</button>
         </fieldset>)}
       {result && <div role="status">
@@ -340,6 +353,8 @@ export default function Mailboxes() {
           key={result.forensic.id} result={result.forensic} />}
         {result.infrastructure && active && <Infrastructure mailbox={active} request={mailbox}
           key={result.infrastructure.id} result={result.infrastructure} />}
+        {result.attachments && active && <Attachments mailbox={active} request={mailbox}
+          key={result.attachments.id} result={result.attachments} />}
         {prediction && <>
           <strong>{prediction.state.replaceAll("_", " ")} · Experimental</strong>
           <p>Content {formatScore(prediction.content?.score)} · URL maximum {formatScore(prediction.url?.max)}

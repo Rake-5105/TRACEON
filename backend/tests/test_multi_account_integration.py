@@ -24,6 +24,7 @@ from sqlalchemy.schema import CreateSchema, DropSchema
 from test_monitoring_integration import docker, wait_for
 
 from alembic import command
+from app import attachments as static
 from app.connectors.contract import Identity
 from app.connectors.gmail import Gmail
 from app.connectors.http import Http
@@ -153,7 +154,7 @@ def test_upgrade_retains_legacy_cursor_and_rejects_foreign_acquisition(
     migrate(monkeypatch, url, "head")
     with db.connect() as conn:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
-            "0006_phase10_infrastructure"
+            "0007_phase11_attachments"
         )
         assert conn.execute(
             select(monitors.c.cursor).where(monitors.c.connection == a)
@@ -217,6 +218,15 @@ def test_same_provider_linux_parallel_restart_and_cap(isolated_database, monkeyp
                     "P10_FIXTURE_DATA",
                     "--mount",
                     f'type=bind,"source={fixtures}",target=/tmp/phase10-data,readonly',
+                )
+            )
+        if channel := os.getenv("PHASE11_TEST_CHANNEL"):
+            options.extend(
+                (
+                    "--env",
+                    "TRACEON_ATTACHMENT_SOCKET=/run/traceon-static/scan.sock",
+                    "--mount",
+                    f"type=volume,source={channel},target=/run/traceon-static,readonly",
                 )
             )
         reply = docker(
@@ -361,6 +371,8 @@ def test_same_provider_linux_parallel_restart_and_cap(isolated_database, monkeyp
     try:
         configure_forensics(svc, owner, a, True)
         geo_store.configure(svc, owner, a, True)
+        if os.getenv("PHASE11_TEST_CHANNEL"):
+            static.configure(svc, owner, a, True, False)
         launch()
         mail["multi-a"] = (101, ["fixture-shared"])
         due(a)
@@ -498,6 +510,24 @@ def test_same_provider_linux_parallel_restart_and_cap(isolated_database, monkeyp
                 }
             ),
         )
+        if os.getenv("PHASE11_TEST_CHANNEL"):
+            with db.connect() as conn:
+                attachments = conn.execute(
+                    select(static.results.c.id, acquisitions.c.connection).join(
+                        acquisitions,
+                        acquisitions.c.id == static.results.c.acquisition,
+                    )
+                ).all()
+            assert len(attachments) == 3 and {item.connection for item in attachments} == {a}
+            parts = [static.detail(svc, owner, a, item.id) for item in attachments]
+            assert all(
+                item["parts"][0]["sha256"] and item["urls"][0]["host"] == "example.org"
+                for item in parts
+            )
+            print(
+                "PHASE11_WORKER",
+                json.dumps({"results": len(parts), "stage_ms": [p["scan_ms"] for p in parts]}),
+            )
         geo_store.configure(svc, owner, a, False)
         assert not geo_store.detail(svc, owner, a, geo_refs[0]["id"])["enriched"]
         svc.disconnect(owner, a)
