@@ -105,3 +105,6 @@ The acquisition-to-mailbox join is authoritative for sightings and revision acce
 ## Phase 13 campaign and behavioral records
 
 Revision `0009_phase13_insights` adds eight tables following Phase 12. `insight_preference` holds generation-bound consent, due time and an encrypted profile snapshot. `insight_sample` is unique by acquisition and generation. `insight_campaign`, `insight_campaign_member`, `insight_campaign_edge` and `insight_campaign_indicator` persist a bounded evidence graph without embedding a serialized graph. `insight_anomaly` stores one finding per mailbox generation, acquisition and category. `insight_review` appends sealed analyst status changes and notes. Links resolve against owned acquisition IDs. Models fit in memory. [Relationship diagram](PHASE_13_ARCHITECTURE.md)
+## Phase 14 custody and evidence tables
+
+Revision `0010_phase14_evidence` adds owner-scoped collections and monitor preferences, immutable evidence metadata and encrypted blobs, policy controls, append-only custody, manifests, exports and integrity alerts. PostgreSQL triggers guard immutable relations. [Phase 14 architecture](PHASE_14_ARCHITECTURE.md)

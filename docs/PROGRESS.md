@@ -10,6 +10,8 @@ Team onboarding can reuse an existing Google OAuth Web client. Setup prompts for
 
 ## Current phase
 
+**Phase 14 implemented. Acceptance is PARTIAL.** The encrypted vault, custody chain, verification, forensic timeline and export are implemented. Local fixture regressions passed; the final timeline consent guard and live browser/provider checks remain open. See the [report](PHASE_14_REPORT.md) and [setup guide](PHASE_14_SETUP.md).
+
 **Phase 13 implemented. Acceptance is PARTIAL.** Mailbox-scoped graph leads, behavior baselines, review and frontend integration are implemented. Live campaign and mailbox profiling validation remain open. See the [Phase 13 report](PHASE_13_REPORT.md) and [setup](PHASE_13_SETUP.md).
 
 **Phase 12 implemented. Acceptance is PARTIAL.** Owner-scoped indicator capture, historical reassessment, JSON/CSV export and optional inbound feed adapters are implemented. PostgreSQL, Redis and Linux Celery fixture checks passed. Live credentialed feeds and research-profile regression remain unverified. See the [Phase 12 report](PHASE_12_REPORT.md) and [intelligence specification](THREAT_INTELLIGENCE_SPEC.md).
@@ -124,4 +126,4 @@ The native PostgreSQL service on port 5432 was not modified. Docker Desktop was 
 
 The Starlette TestClient deprecation remains a maintenance item. The license metadata review and npm audit have limited scope. A separate Python vulnerability audit and distribution notice review remain open before distribution. The initial migration contains no domain tables. Production identity and authorization, multi-account monitoring and complete provider validation remain open. Phase 07 implements the initial local outbox, cursor recovery and WebSocket path.
 
-**Stop before Phase 14.** Phase 18 must record independent evidence for the deferred Phase 08 live two-mailbox lifecycle and live experimental ML gates. Preserve all held-out evaluation records and existing model artifacts.
+**Stop before Phase 15.** Phase 18 must record independent evidence for the deferred Phase 08 live two-mailbox lifecycle and live experimental ML gates. Preserve all held-out evaluation records and existing model artifacts.

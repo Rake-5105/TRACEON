@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Insights from "./Insights";
+import EvidenceVault from "./EvidenceVault";
 import Monitoring from "./Monitoring";
 import Attachments, { type AttachmentRef } from "./Attachments";
 import Infrastructure, { type InfrastructureRef } from "./Infrastructure";
@@ -33,6 +34,7 @@ type Acquisition = {
   forensic?: ForensicRef | null;
   infrastructure?: InfrastructureRef | null;
   attachments?: AttachmentRef | null;
+  evidence?: { status: string; ids?: string[] } | null;
   byte_count: number;
   privacy_mode: string;
   analysis: { status: string; prediction?: Prediction };
@@ -73,9 +75,12 @@ const statuses: Record<string, string> = {
 async function mailbox<T>(path: string, body?: unknown, csrf?: string): Promise<T> {
   const response = await fetch("/api/v1/mailboxes/" + path, {
     credentials: "same-origin",
+    headers: {
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...(csrf ? { "X-Mailbox-CSRF": csrf } : {}),
+    },
     ...(body !== undefined ? {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(csrf ? { "X-Mailbox-CSRF": csrf } : {}) },
       body: JSON.stringify(body),
     } : {}),
   });
@@ -107,6 +112,7 @@ export default function Mailboxes() {
   const [forensic, setForensic] = useState(false);
   const [infrastructure, setInfrastructure] = useState(false);
   const [scanAttachments, setScanAttachments] = useState(false);
+  const [evidenceCollection, setEvidenceCollection] = useState("");
   const [attachmentOcr, setAttachmentOcr] = useState(false);
   const [inboxLimit, setInboxLimit] = useState(5);
   const [active, setActive] = useState("");
@@ -276,6 +282,7 @@ export default function Mailboxes() {
                 setForensic(false);
                 setInfrastructure(false);
                 setScanAttachments(false);
+                setEvidenceCollection("");
                 setAttachmentOcr(false);
                 const page = await mailbox<{ messages: Selection[] }>(
                   connection.id + "/inbox", { limit: inboxLimit }, session.csrf);
@@ -311,6 +318,7 @@ export default function Mailboxes() {
               <Monitoring id={connection.id} csrf={session.csrf}
                 research={!!session.research} request={mailbox} />
               <Insights id={connection.id} csrf={session.csrf} request={mailbox} />
+              <EvidenceVault id={connection.id} csrf={session.csrf} request={mailbox} />
             </>}
         </div>;
       })}
@@ -336,20 +344,26 @@ export default function Mailboxes() {
           <label><input type="checkbox" checked={experimental} disabled={!session.research}
             onChange={e => setExperimental(e.target.checked)} />
             Experimental analysis {session.research ? "(optional)" : "(unavailable)"}</label>
-          <button type="button" disabled={!choice} onClick={() => void run(async () => {
+          <label>Preserve in collection (optional) <input value={evidenceCollection} maxLength={32}
+            placeholder="Test evidence collection ID" onChange={e => setEvidenceCollection(e.target.value)} /></label>
+          <button type="button" disabled={!choice || (!!evidenceCollection && !/^[0-9a-f]{32}$/.test(evidenceCollection))}
+            onClick={() => void run(async () => {
             setResult(undefined);
             setResult(await mailbox<Acquisition>(current.id + "/acquire",
               { handle: choice, experimental, forensic, infrastructure, attachments: scanAttachments,
-                attachment_ocr: scanAttachments && attachmentOcr }, session.csrf));
+                attachment_ocr: scanAttachments && attachmentOcr,
+                evidence_collection: evidenceCollection || null }, session.csrf));
             setForensic(false);
             setInfrastructure(false);
             setScanAttachments(false);
             setAttachmentOcr(false);
+            setEvidenceCollection("");
           })}>Analyse selected test message</button>
         </fieldset>)}
       {result && <div role="status">
         <p>{result.duplicate ? "Same content already recorded." : "Acquisition reference created."}
-          {" "}{result.byte_count} bytes processed in transient test mode.</p>
+          {" "}{result.byte_count} bytes processed · {result.evidence ? "Evidence " + label(result.evidence.status)
+            : "Transient test mode"}.</p>
         <p>Acquisition {result.timing_ms.acquisition} ms · Parsing {result.timing_ms.parsing} ms
           {result.timing_ms.inference !== null && <> · Analysis {result.timing_ms.inference} ms</>}</p>
         <p>Research analysis {result.analysis.status}</p>

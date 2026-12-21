@@ -1,6 +1,5 @@
 """Bounded document inspection. This module runs only inside the Linux helper."""
 
-import base64
 import hashlib
 import io
 import json
@@ -21,6 +20,7 @@ import filetype
 import zxingcpp
 from defusedxml.ElementTree import fromstring
 from features import LINK, parse_url
+from mime_transport import transfer_bytes
 from PIL import Image
 from pypdf import PdfReader
 
@@ -383,17 +383,7 @@ def inspect(raw, ocr):
             if item.is_multipart() or item.defects:
                 row["status"] = "unsupported" if item.is_multipart() else "invalid_encoding"
                 continue
-            if cte == "base64":
-                encoded = item.get_payload()
-                value = base64.b64decode(re.sub(r"[\r\n\t ]", "", encoded), validate=True)
-            elif cte not in {"", "quoted-printable", "8bit", "7bit", "binary"}:
-                row["status"] = "invalid_encoding"
-                continue
-            else:
-                value = item.get_payload(decode=True)
-            if value is None or item.defects:
-                row["status"] = "invalid_encoding"
-                continue
+            value = transfer_bytes(item)
         except (TypeError, ValueError):
             row["status"] = "invalid_encoding"
             continue

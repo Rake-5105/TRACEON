@@ -633,6 +633,7 @@ class Mailboxes:
         attachment_scan: bool = False,
         attachment_ocr: bool = False,
         intelligence: bool = False,
+        evidence_collection: str | None = None,
     ) -> Secret:
         key = digest(token)
         with self.db.connect() as conn:
@@ -764,6 +765,20 @@ class Mailboxes:
                     forensics=forensic_ref, infrastructure=geo_ref, attachments=static_ref,
                 ),
             )
+            evidence_ref = None
+            if evidence_collection:
+                from app.evidence.snapshots import analysis_outputs
+                from app.evidence.store import preserve
+
+                evidence_ref = preserve(
+                    conn, self, cid, evidence_collection, owner.name, owner.name, message,
+                    acquired_at, acquisition=acquisition, reference=reference.key,
+                    snapshots=analysis_outputs(
+                        conn, self, cid, acquisition, scanned, analysis,
+                        forensic=forensic, geo_id=geo_ref.get("id") if geo_ref else None,
+                        intelligence=intelligence,
+                    ),
+                )
             if created or new_result or forensic_created or geo_created or static_created:
                 from app.monitoring.service import event
 
@@ -782,7 +797,7 @@ class Mailboxes:
                     inference_ms=inference_ms,
                 )
         return dict(
-            privacy_mode="transient_test",
+            privacy_mode="evidence_vault" if evidence_ref else "transient_test",
             duplicate=not created,
             representation=message.representation,
             provider_time=message.received,
@@ -795,6 +810,7 @@ class Mailboxes:
             infrastructure=geo_ref,
             attachments=static_ref,
             intelligence=intelligence_ref,
+            evidence=evidence_ref,
             timing_ms=dict(
                 acquisition=round(acquisition_ms, 2),
                 parsing=round(parse_ms, 2),

@@ -134,6 +134,6 @@ def test_live_dependency_readiness_and_migration() -> None:
             revision = connection.execute(
                 text("SELECT version_num FROM alembic_version")
             ).scalar_one()
-        assert revision == "0009_phase13_insights"
+        assert revision == "0010_phase14_evidence"
     finally:
         engine.dispose()

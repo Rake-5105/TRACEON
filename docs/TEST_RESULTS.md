@@ -272,3 +272,6 @@ See the [Phase 11 report](PHASE_11_REPORT.md) for timings, the initial integrati
 - Backend regression run reported 152 passed, six deselected and one existing Starlette TestClient warning. Ruff, strict mypy and the PowerShell parser passed.
 - A source-only Windows checkout used a fresh private profile and isolated PostgreSQL and Redis volumes. The script rejected the wrong callback and successfully started with the synthetic export after correction. Repeat startup reused six service identities and preserved the protected connector file hash. See the [setup validation report](SETUP_VALIDATION_REPORT.md) for the Gmail checks and outstanding live consent.
 >>>>>>> Stashed changes
+## Phase 14 validation
+
+197 non-integration and 9 integration tests passed before the final timeline-consent guard. The PostgreSQL migration and concurrent custody test passed. The final focused rerun was blocked by automatic approval review. See [Phase 14 results](PHASE_14_TEST_RESULTS.md).

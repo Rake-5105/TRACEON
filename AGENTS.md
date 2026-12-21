@@ -29,4 +29,6 @@ The owner authorized Phase 07 read-only monitoring and event processing and Phas
 
 Phase 12 authorizes opt-in local indicator capture, scoped historical reassessment and independently enabled inbound feeds. Keep feed credentials private and preserve read-only mailbox access, transient raw evidence and pinned research behavior. See `docs/PHASE_12_REPORT.md`.
 
-Phase 13 authorizes dedicated-test-mailbox campaign leads and independent behavioral consent. Keep profile and graph evidence owner-scoped, use local bounded analysis, and require an analyst to confirm findings. See `docs/PHASE_13_REPORT.md`. Stop before Phase 14.
+Phase 13 authorizes dedicated-test-mailbox campaign leads and independent behavioral consent. Keep profile and graph evidence owner-scoped, use local bounded analysis, and require an analyst to confirm findings. See `docs/PHASE_13_REPORT.md`.
+
+Phase 14 authorizes explicit preservation of dedicated test evidence in the local vault. Keep raw evidence transient outside that opt-in, prohibit automatic deletion and external uploads, and verify and audit controlled export. See `docs/PHASE_14_REPORT.md`. Stop before Phase 15.

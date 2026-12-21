@@ -18,6 +18,9 @@ secrets/
 *.eml
 *.msg
 evidence/
+!/backend/app/evidence/
+/backend/app/evidence/*
+!/backend/app/evidence/*.py
 private_mail/
 mailbox_exports/
 attachments/

@@ -71,6 +71,7 @@ class Fetch(Input):
     attachments: bool = False
     attachment_ocr: bool = False
     intelligence: bool = False
+    evidence_collection: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
 
 
 def reject(code: str, status: int) -> HTTPException:
@@ -264,6 +265,7 @@ def acquire(request: Request, cid: ConnectionId, body: Fetch) -> Secret:
         attachment_scan=body.attachments,
         attachment_ocr=body.attachment_ocr,
         intelligence=body.intelligence,
+        evidence_collection=body.evidence_collection,
     )
 
 

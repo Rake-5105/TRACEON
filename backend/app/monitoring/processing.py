@@ -299,7 +299,7 @@ class Processor:
     ) -> str:
         cid, generation = job["connection"], job["generation"]
         with self.db.begin() as conn:
-            work_scope(conn, cid, generation)
+            mailbox_scope = work_scope(conn, cid, generation)
             state = running(conn, cid, generation)
             self.own_lease(conn, job)
             acquisition, created = self.svc.save_acquisition(
@@ -377,6 +377,20 @@ class Processor:
                     forensics=forensic_ref, infrastructure=geo_ref, attachments=static_ref,
                 ),
             )
+            from app.evidence.snapshots import analysis_outputs
+            from app.evidence.store import monitor_capture
+
+            evidence_ref = monitor_capture(
+                conn, self.svc, cid, generation, mailbox_scope["owner"], acquisition,
+                message, acquired_at, reference.key,
+                lambda: analysis_outputs(
+                    conn, self.svc, cid, acquisition,
+                    scanned if static_ref and static_ref.get("id") else None,
+                    dict(state=verdict, observations=summary) if summary else None,
+                    forensic=forensic_ref is not None,
+                    geo_id=geo_ref.get("id") if geo_ref else None,
+                ),
+            )
             # Retry and repeated provider hints never create duplicate verdict/alert records.
             if (
                 created
@@ -384,6 +398,7 @@ class Processor:
                 or forensic_created
                 or geo_created
                 or static_created
+                or evidence_ref is not None and evidence_ref["status"] != "duplicate"
                 or state["experimental"]
                 and verdict not in VERDICTS
             ):
@@ -398,6 +413,7 @@ class Processor:
                     **({"forensic": forensic_ref} if forensic_ref else {}),
                     **({"infrastructure": geo_ref} if geo_ref else {}),
                     **({"attachments": static_ref} if static_ref else {}),
+                    **({"evidence": evidence_ref} if evidence_ref is not None else {}),
                     provider_time=message.received,
                     discovered_at=job["discovered_at"],
                     retrieved_at=acquired_at,

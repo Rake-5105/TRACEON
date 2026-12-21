@@ -144,3 +144,6 @@ Use returned `next_after` for pagination. CSV returns the cursor in `X-Next-Afte
 ## Phase 13 mailbox intelligence API
 
 Owner-scoped routes under `/api/v1/mailboxes/insights/{mailbox_id}` provide consent, profile status, rebuild, historical indexing, bounded campaign graph and timeline, exact indicator search, behavioral anomalies and analyst review. Existing CSRF and same-origin controls apply to writes. See the [Phase 13 endpoint contract](PHASE_13_API_DOCUMENTATION.md).
+## Phase 14 evidence API
+
+The owner-scoped evidence vault exposes collection, upload, verification, timeline, custody, manifest and purpose-bound export endpoints. [Phase 14 endpoint contract](PHASE_14_API_DOCUMENTATION.md)

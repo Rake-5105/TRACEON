@@ -60,3 +60,7 @@ All notable project changes are recorded here.
 - Added opt-in mailbox-local lead graphs, corroborated template matching and bounded DBSCAN.
 - Added chronological behavioral baselines, interpretable rules and gated CPU Isolation Forest.
 - Added owner-scoped review APIs, a mailbox intelligence panel and additive migration `0009_phase13_insights`. See [the setup guide](docs/PHASE_13_SETUP.md).
+## Phase 14 — Evidence vault and forensic timeline
+
+- Added opt-in exact EML and attachment preservation, custody, verification, canonical manifests, evidence timeline and controlled ZIP export.
+- Added a mailbox Evidence vault panel and additive migration. See [setup](docs/PHASE_14_SETUP.md) and [validation](docs/PHASE_14_REPORT.md).

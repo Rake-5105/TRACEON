@@ -80,3 +80,6 @@ Mailbox indicator retention requires explicit test consent. Originals and lookup
 ## Phase 13 feature privacy
 
 Campaign and behavioral collection require independent dedicated-test-mailbox consent. Snapshots use keyed feature representations and encrypted scoped storage. Insights are available to the current mailbox owner and generation. Analysts control review status. No raw messages, attachments, secret values or cross-mailbox behavioral data enter the model. The system makes no external requests from Phase 13. [Phase 13 architecture](PHASE_13_ARCHITECTURE.md)
+## Phase 14 evidence boundary
+
+Authorized dedicated-test preservation requires explicit consent. Original representations and sensitive metadata are encrypted locally. Scoped access, custody and verified export are required. Retention dates never delete copies automatically. [Vault trust model](PHASE_14_ARCHITECTURE.md)

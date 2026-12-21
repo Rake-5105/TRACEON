@@ -19,6 +19,7 @@ from app.connectors.routes import router as mailbox_router
 from app.core.config import Settings, get_settings
 from app.core.logging_config import configure_logging, correlation_id_var
 from app.db.connections import create_database_engine, create_redis_client
+from app.evidence.routes import router as evidence_router
 from app.insights.routes import router as insights_router
 from app.intelligence.routes import router as intelligence_router
 from app.monitoring.routes import notifications, streams
@@ -51,11 +52,15 @@ async def mailbox_boundary(
         if request.headers.get("origin") != svc.config.origin:
             return denied(403, "origin_denied")
         size = request.headers.get("content-length", "")
+        local_eml = re.fullmatch(
+            r"/api/v1/mailboxes/evidence/[0-9a-f]{32}/[0-9a-f]{32}/eml", request.url.path,
+        )
+        limit = 1048576 if local_eml else 4096
         if (
             not size.isascii()
             or not size.isdecimal()
-            or len(size) > 4
-            or int(size) > 4096
+            or len(size) > len(str(limit))
+            or int(size) > limit
             or "transfer-encoding" in request.headers
         ):
             return denied(413, "invalid_request_size")
@@ -117,6 +122,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.include_router(router)
     app.include_router(mailbox_router)
+    app.include_router(evidence_router)
     app.include_router(intelligence_router)
     app.include_router(insights_router)
     app.include_router(callbacks)

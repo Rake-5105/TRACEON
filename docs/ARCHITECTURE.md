@@ -151,3 +151,6 @@ Explicitly authorized acquisitions write encrypted indicator sightings with inde
 ## Phase 13 mailbox intelligence
 
 Opt-in acquisition snapshots and retained Phase 12 sightings feed bounded mailbox-local NetworkX and DBSCAN lead projections. A separate opt-in enables chronological rules and Isolation Forest when observations support a baseline. The existing leased worker updates the projections. The dashboard uses owner-scoped APIs for evidence, profiling and analyst review. See [Phase 13 architecture](PHASE_13_ARCHITECTURE.md).
+## Phase 14 evidence vault
+
+Explicitly authorized acquisitions can preserve exact bytes in encrypted PostgreSQL blobs, with immutable metadata, serialized custody, manifests and a timestamp-provenance view. See [the vault architecture](PHASE_14_ARCHITECTURE.md).
