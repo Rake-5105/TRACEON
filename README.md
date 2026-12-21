@@ -10,9 +10,33 @@ Phase 10 adds local IP infrastructure lookup and an offline world map. Use the [
 
 Phase 11 adds opt-in isolated static attachment analysis, raster OCR and QR detection. See the [setup guide](docs/ATTACHMENT_ANALYSIS_SETUP.md) and [implementation report](docs/PHASE_11_REPORT.md).
 
+<<<<<<< Updated upstream
 Phase 12 adds opt-in threat indicator capture, versioned historical reassessment and owner-scoped intelligence export. The two optional inbound feed integrations start disabled. See the [intelligence specification](docs/THREAT_INTELLIGENCE_SPEC.md) and [validation report](docs/PHASE_12_REPORT.md).
 
 Phase 13 adds mailbox-local campaign leads and opt-in behavioral profiling. Open **Mailbox intelligence** under a dedicated test mailbox's monitoring controls. See [setup](docs/PHASE_13_SETUP.md) and [validation](docs/PHASE_13_REPORT.md).
+=======
+## Windows quick start
+
+Clone the repository to a short local path, open PowerShell 7 in the checkout, and run:
+
+```powershell
+pwsh -File .\setup.ps1
+```
+
+The default mailbox dashboard is available at `http://localhost:5174` after setup reports readiness. You can start without provider credentials. Follow the local owner prompt, then complete any Gmail, Outlook or IMAP consent yourself. See the [unified setup guide](docs/UNIFIED_SETUP.md) for prerequisites, optional research/GeoLite/scanner profiles, status and safe stop.
+
+### Connect a teammate’s Gmail test mailbox
+
+Teammates can use the team’s existing Google Cloud project and OAuth Web client.
+
+1. The project owner shares the downloaded Google OAuth **Web application** JSON through an approved private channel. If the Google consent screen is in **Testing**, the owner adds the teammate’s dedicated Gmail account under **Google Auth Platform → Audience → Test users**.
+2. As the teammate, save the JSON outside the repository and run `pwsh -File .\setup.ps1` from the checkout. Create your local owner password and enter the JSON file path when prompted. Setup verifies that the export lists the exact default callback, `http://localhost:8001/api/v1/mailboxes/oauth/gmail/callback`. It imports only the client ID and secret into protected local settings and starts the required services.
+3. Open `http://localhost:5174`, sign in as your local owner, select **Gmail and Google Workspace**, and click **Connect** for the first mailbox or **Add mailbox** when one is already linked. Authorize your own dedicated Gmail test account and confirm that it appears in **Mailbox connections**.
+
+Each installation keeps its own owner credentials, vault key, database and mailbox tokens. Keep those files on their original machine and keep the OAuth export out of Git. Repeat setup reuses the saved Gmail configuration without asking for the export again.
+
+**Validation.** An isolated Windows checkout showed Gmail available after local sign-in, with zero linked mailboxes. Repeat setup reused all six services after the synthetic export was removed. Backend checks returned **152 passed, 6 deselected**. The original private configuration and all 44 protected research files matched their saved hashes. The remaining live check is for the teammate to complete Google consent from their own machine. [Teammate setup guide](docs/UNIFIED_SETUP.md#join-with-the-teams-existing-gmail-web-client) · [Validation report](docs/SETUP_VALIDATION_REPORT.md#shared-gmail-web-client-onboarding)
+>>>>>>> Stashed changes
 
 ## Project design
 

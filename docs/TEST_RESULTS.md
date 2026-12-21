@@ -247,6 +247,7 @@ See the [Phase 10 report](PHASE_10_REPORT.md) for benchmarks and partial accepta
 
 See the [Phase 11 report](PHASE_11_REPORT.md) for timings, the initial integration failure and final acceptance.
 
+<<<<<<< Updated upstream
 ## Phase 12 validation
 
 - Backend Ruff and strict mypy passed, checking 62 application source files. The final non-integration pytest run had **179 passed, 7 deselected, 0 skipped** in 31.89 s with the restored public GeoIP fixtures.
@@ -258,3 +259,16 @@ See the [Phase 11 report](PHASE_11_REPORT.md) for timings, the initial integrati
 - Ruff and strict mypy passed across 68 application source files. Frontend TypeScript, ESLint, Vite production build and Compose configuration validation passed.
 - **187 non-integration tests passed**, 8 deselected, 0 skipped and 0 failed. **8 integration tests passed**, 187 deselected, 0 skipped and 0 failed. The Phase 12 → 13 migration preserved the fixture acquisition and the existing Linux Celery queue persisted a corroborated campaign lead. The development database was left at Phase 10.
 - Warm synthetic graph and behavioral observations, preliminary failures, and live verification gaps are recorded in [Phase 13 test results](PHASE_13_TEST_RESULTS.md).
+=======
+## Unified Windows onboarding validation
+
+- PowerShell parser, Ruff, strict mypy, quiet Compose validation and the non-integration backend suite passed. Backend count was 147 passed, six deselected and one existing Starlette TestClient warning.
+- Same-machine isolated mailbox startup used PostgreSQL, Redis, the dedicated Linux worker, native Vite, the host monitor and the network-denied scanner. The isolated database reached `0007_phase11_attachments`. Readiness and synthetic owner sign-in passed and no providers were connected.
+- Repeat start retained process/container identities and config bytes. Stop/restart succeeded on isolated services. Real occupied-port detection, simulated unavailable Docker, too-long Windows path rejection, and missing/mismatched optional assets were checked.
+- All 44 frozen artifacts and the three original protected configuration files matched their preflight baselines. See the [setup validation report](SETUP_VALIDATION_REPORT.md) for exact tested scope and remaining second-machine/provider checks.
+
+### Shared Gmail Web client
+
+- Backend regression run reported 152 passed, six deselected and one existing Starlette TestClient warning. Ruff, strict mypy and the PowerShell parser passed.
+- A source-only Windows checkout used a fresh private profile and isolated PostgreSQL and Redis volumes. The script rejected the wrong callback and successfully started with the synthetic export after correction. Repeat startup reused six service identities and preserved the protected connector file hash. See the [setup validation report](SETUP_VALIDATION_REPORT.md) for the Gmail checks and outstanding live consent.
+>>>>>>> Stashed changes

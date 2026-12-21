@@ -2,6 +2,12 @@
 
 Updated on 2026-12-21 (Asia/Calcutta)
 
+## Developer onboarding
+
+The unified Windows setup entry point is available. It reuses the existing setup and private provisioning scripts, supports isolated validation ports and separates optional worker profiles from mailbox consent. See [unified setup](UNIFIED_SETUP.md) and [validation](SETUP_VALIDATION_REPORT.md).
+
+Team onboarding can reuse an existing Google OAuth Web client. Setup prompts for the private export when Gmail is unconfigured, validates the local callback and imports the two application credentials. Owner accounts, vault keys, databases and mailbox grants are provisioned locally. Each teammate authorizes their own dedicated test mailbox.
+
 ## Current phase
 
 **Phase 13 implemented. Acceptance is PARTIAL.** Mailbox-scoped graph leads, behavior baselines, review and frontend integration are implemented. Live campaign and mailbox profiling validation remain open. See the [Phase 13 report](PHASE_13_REPORT.md) and [setup](PHASE_13_SETUP.md).

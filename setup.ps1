@@ -8,10 +8,12 @@ param(
     [ValidateRange(1024,65535)][int]$PostgresPort = 5433,
     [ValidateRange(1024,65535)][int]$RedisPort = 6380,
     [string]$PrivateDir,
+    [string]$GmailOAuthJson,
     [ValidatePattern('^[a-z][a-z0-9_-]{2,63}$')][string]$Owner = 'local-owner',
     [switch]$NonInteractive,
     [switch]$ApproveDownloads,
     [switch]$Research,
+    [switch]$RequireResearch,
     [switch]$Geo,
     [switch]$StaticAttachments,
     [string]$RuntimeArtifactDir,
@@ -60,10 +62,16 @@ function Test-Tools {
     }
     $actual = py -3.12 --version 2>$null
     if ($LASTEXITCODE -ne 0 -or $actual -notmatch '^Python 3\.12\.') { throw 'Install Python 3.12 with the py launcher.' }
+    $oauthPath = Join-Path $root 'backend/phase06/.venv/Lib/site-packages/oauthlib/oauth2/rfc6749/grant_types/resource_owner_password_credentials.py'
+    if ($oauthPath.Length -ge 260) {
+        throw 'The checkout path is too long for the pinned Windows Python packages. Clone closer to the drive root.'
+    }
     $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($root))
     if ($drive.AvailableFreeSpace -lt 2GB) { throw 'At least 2 GiB free on the workspace volume is needed to begin setup.' }
     Write-Host "$actual / $(uv --version) / $(git --version) / PowerShell $($PSVersionTable.PSVersion)"
     Write-Host "Workspace free space $([math]::Round($drive.AvailableFreeSpace / 1GB, 1)) GiB. Docker image storage is separate."
+    & wsl --status *> $null
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'WSL status unavailable; checking the Docker Linux engine directly.' }
     Test-Docker
 }
 
@@ -83,7 +91,7 @@ function Save-State {
 
 function Get-Signature([int]$ProcessId) {
     $process = Get-Process -Id $ProcessId -ErrorAction SilentlyContinue
-    if (!$process) { return }
+    if (!$process -or $process.ProcessName -ne 'pwsh') { return }
     $info = Get-CimInstance Win32_Process -Filter "ProcessId=$ProcessId"
     if (!$info.CommandLine) { return }
     $digest = [Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($info.CommandLine))
@@ -104,6 +112,7 @@ function Start-HostRole([string]$Name) {
     $scriptPath = $phase06.Replace("'", "''")
     $privatePath = $PrivateDir.Replace("'", "''")
     $code = "& '$scriptPath' -Action $Name -PrivateDir '$privatePath' -ApiPort $ApiPort -BrowserPort $BrowserPort"
+    if ($Name -eq 'frontend') { $code = '$env:VITE_BIND_HOST = ''127.0.0.1''; ' + $code }
     $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
     $out = Join-Path $cache "unified-$ProjectName-$Name.out.log"
     $err = Join-Path $cache "unified-$ProjectName-$Name.err.log"
@@ -130,12 +139,12 @@ function Get-ContainerId([string]$Service) {
 
 function Get-ContainerState([string]$Id) {
     if (!$Id) { return 'absent' }
-    return & docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' $Id 2>$null
+    return & docker inspect --format '{{if not .State.Running}}{{.State.Status}}{{else if .State.Restarting}}restarting{{else if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' $Id 2>$null
 }
 
 function Start-Container([string]$Service, [int]$Port = 0) {
     $id = Get-ContainerId $Service
-    $running = (Get-ContainerState $id) -in @('healthy','running','starting','unhealthy')
+    $running = (Get-ContainerState $id) -in @('healthy','running','starting','unhealthy','restarting')
     if (!$running -and $Port -and (Test-BusyPort $Port)) {
         throw "Port $Port is in use outside the intended $Service service."
     }
@@ -146,7 +155,7 @@ function Start-Container([string]$Service, [int]$Port = 0) {
             throw "$Service uses a different host binding. Existing container was preserved."
         }
     }
-    if ($running -and $Service -eq 'monitoring-worker') {
+    if ($id -and $Service -eq 'monitoring-worker') {
         $mounts = (& docker inspect --format '{{json .Mounts}}' $id 2>$null) | ConvertFrom-Json
         $privateMount = $mounts | Where-Object Destination -eq '/run/traceon-connectors'
         $mountSource = ([string]$privateMount.Source).Replace('\','/')
@@ -182,7 +191,8 @@ function Start-Container([string]$Service, [int]$Port = 0) {
         }
     }
     $status = Get-ContainerState (Get-ContainerId $Service)
-    if ($status -notin @('healthy','running')) { throw "$Service did not become ready ($status)." }
+    $requiredState = if ($Service -in @('frontend','attachment-scanner')) { 'running' } else { 'healthy' }
+    if ($status -ne $requiredState) { throw "$Service did not become ready ($status)." }
     Write-Host "$Service $status"
 }
 
@@ -191,8 +201,12 @@ function Wait-Host([string]$Name, [switch]$Proxy) {
     while ([datetime]::UtcNow -lt $deadline) {
         if (!(Get-OwnedProcess $Name)) { throw "$Name exited before readiness. See its local log in .cache." }
         try {
-            $extra = if ($Proxy) { @('--frontend') } else { @() }
-            if ((Invoke-Probe health --api $ApiPort --browser $BrowserPort @extra).ready) { return }
+            $status = if ($Proxy) {
+                Invoke-Probe health --api $ApiPort --browser $BrowserPort --frontend
+            } else {
+                Invoke-Probe health --api $ApiPort --browser $BrowserPort
+            }
+            if ($status.ready) { return }
         } catch { }
         Start-Sleep -Milliseconds 600
     }
@@ -201,9 +215,10 @@ function Wait-Host([string]$Name, [switch]$Proxy) {
 
 function Test-ResearchFiles {
     $manifest = Get-Content -Raw -LiteralPath (Join-Path $root 'scripts/runtime-artifacts.json') | ConvertFrom-Json
+    $sourceRoot = if ($RuntimeArtifactDir) { [IO.Path]::GetFullPath($RuntimeArtifactDir, $root) }
     foreach ($file in $manifest.files) {
-        if ($RuntimeArtifactDir) {
-            $source = Join-Path ([IO.Path]::GetFullPath($RuntimeArtifactDir)) $file.path
+        if ($sourceRoot) {
+            $source = Join-Path $sourceRoot $file.path
             if (!(Test-Path -LiteralPath $source -PathType Leaf) -or
                 (Get-FileHash -LiteralPath $source).Hash -ne $file.sha256) {
                 Write-Warning "Research unavailable: supplied runtime hash missing or mismatched for $($file.path)."
@@ -227,7 +242,7 @@ function Test-ResearchFiles {
             $destination = Join-Path $root $file.path
             if (!(Test-Path -LiteralPath $destination)) {
                 [IO.Directory]::CreateDirectory((Split-Path -Parent $destination)) | Out-Null
-                [IO.File]::Copy((Join-Path $RuntimeArtifactDir $file.path),$destination,$false)
+                [IO.File]::Copy((Join-Path $sourceRoot $file.path),$destination,$false)
                 if ((Get-FileHash -LiteralPath $destination).Hash -ne $file.sha256) {
                     throw "Runtime artifact changed during copying: $($file.path)."
                 }
@@ -248,7 +263,7 @@ try {
         return
     }
     [IO.Directory]::CreateDirectory($cache) | Out-Null
-    $held = [IO.File]::Open("$stateFile.lock",'OpenOrCreate','ReadWrite','None')
+    $held = [IO.File]::Open((Join-Path $cache 'unified-setup.lock'),'OpenOrCreate','ReadWrite','None')
     $state = if (Test-Path -LiteralPath $stateFile) {
         Get-Content -Raw -LiteralPath $stateFile | ConvertFrom-Json -AsHashtable
     } else { @{ processes = @{}; services = @{} } }
@@ -289,7 +304,7 @@ try {
         }
         if ($Action -eq 'status' -and $state.mode -eq 'mailbox' -and (Test-Path -LiteralPath $python)) {
             try {
-                $ready = Invoke-Probe health --api $ApiPort --browser $BrowserPort -ErrorAction SilentlyContinue
+                $ready = Invoke-Probe health --api $ApiPort --browser $BrowserPort
                 Write-Host "Mailbox API ready: $($ready.ready). Browser: http://localhost:$BrowserPort"
             } catch { Write-Host 'Mailbox API readiness unavailable.' }
             Write-Host "Saved profiles: Research=$($state.Research) Geo=$($state.Geo) StaticAttachments=$($state.StaticAttachments)"
@@ -324,7 +339,8 @@ try {
                 !(Test-Path -LiteralPath (Join-Path $root 'frontend/node_modules/vite/package.json')))
     $needsInstall = $state.stamp -ne $stamp -or !(Test-Path -LiteralPath $python) -or $needsNode
     if ($Action -ne 'configure' -or $needsInstall) {
-        if (!$ApproveDownloads -and ($needsInstall -or !$state.started)) {
+        $newScanner = $StaticAttachments -and !$state.StaticAttachments
+        if (!$ApproveDownloads -and ($needsInstall -or !$state.started -or $newScanner)) {
             if ($NonInteractive -or (Read-Host 'Allow required project-local packages and images to download? [y/N]') -notmatch '^(y|yes)$') {
                 throw 'Downloads are needed. Review the guide, then rerun with -ApproveDownloads.'
             }
@@ -333,6 +349,8 @@ try {
     if ($needsInstall) {
         & $phase06 -Action install
         if ($Mode -eq 'mailbox') { & (Join-Path $root 'scripts/frontend-npm.ps1') ci --engine-strict --no-fund }
+        $state.stamp = $stamp
+        Save-State
     }
     $config = Invoke-Probe config
     if (($PSBoundParameters.ContainsKey('PostgresPort') -and $PostgresPort -ne $config.POSTGRES_PORT) -or
@@ -358,6 +376,22 @@ try {
         & $phase06 -Action config @privateArgs | Out-Null
         $private = Invoke-Probe private --dir $PrivateDir --api $ApiPort --browser $BrowserPort
         $env:PHASE07_PRIVATE_DIR = $PrivateDir
+        if (!$private.gmail -and !$GmailOAuthJson -and !$NonInteractive) {
+            $GmailOAuthJson = Read-Host 'Path to the shared Google OAuth Web client JSON (Enter to skip)'
+            if ($GmailOAuthJson) { $GmailOAuthJson = $GmailOAuthJson.Trim().Trim('"') }
+        }
+        if (!$private.gmail -and $GmailOAuthJson) {
+            $workerId = Get-ContainerId monitoring-worker
+            if ($workerId -and (Get-ContainerState $workerId) -in @('healthy','running','starting','unhealthy','restarting') -and
+                $state.services['monitoring-worker'] -ne $workerId) {
+                throw 'Stop the existing monitoring worker with its original launcher before importing Gmail.'
+            }
+            $state.gmailReloadPending = $true
+            Save-State
+            Invoke-Probe import-gmail --dir $PrivateDir --api $ApiPort --browser $BrowserPort --oauth-json $GmailOAuthJson | Out-Null
+            $private = Invoke-Probe private --dir $PrivateDir --api $ApiPort --browser $BrowserPort
+            Write-Host 'Gmail application credentials imported. Each mailbox owner still approves consent.'
+        }
         Write-Host "Provider configured: Gmail=$($private.gmail) Outlook=$($private.outlook) IMAP=$($private.imap)"
         if (!$private.gmail) {
             Write-Host "Optional Gmail: register http://localhost:$ApiPort/api/v1/mailboxes/oauth/gmail/callback."
@@ -370,9 +404,11 @@ try {
     $state.BrowserPort = $BrowserPort
     $state.PrivateDir = $PrivateDir
     $state.stamp = $stamp
-    $state.Research = [bool]($Research -or $RuntimeArtifactDir -or $state.Research)
-    $state.Geo = [bool]($Geo -or $GeoLocationFile -or $GeoAsnFile -or $state.Geo)
-    $state.StaticAttachments = [bool]($StaticAttachments -or $state.StaticAttachments)
+    if ($PSBoundParameters.ContainsKey('Research')) { $state.Research = [bool]$Research }
+    if ($RequireResearch -or $RuntimeArtifactDir) { $state.Research = $true }
+    if ($PSBoundParameters.ContainsKey('Geo')) { $state.Geo = [bool]$Geo }
+    if ($GeoLocationFile -or $GeoAsnFile) { $state.Geo = $true }
+    if ($PSBoundParameters.ContainsKey('StaticAttachments')) { $state.StaticAttachments = [bool]$StaticAttachments }
     Save-State
     $effectiveResearch = $false
     if ($Mode -eq 'mailbox' -and $state.Research) {
@@ -380,6 +416,7 @@ try {
         $effectiveResearch = $private.research -and $researchFiles
         if (!$private.research) { Write-Warning 'Research unavailable: research_enabled is off in protected configuration.' }
     }
+    if ($RequireResearch -and !$effectiveResearch) { throw 'Required research artifacts or protected research authorization are unavailable.' }
     $effectiveGeo = $false
     if ($Mode -eq 'mailbox' -and $state.Geo) {
         $geoDir = $env:TRACEON_GEO_DIR
@@ -388,8 +425,15 @@ try {
         $geoDir = [IO.Path]::GetFullPath($geoDir)
         $env:TRACEON_GEO_HOST_DIR = $geoDir
         $env:TRACEON_GEO_DIR = $geoDir
-        if ($GeoLocationFile) { & (Join-Path $root 'scripts/phase10.ps1') -Action install -Kind location -File $GeoLocationFile }
-        if ($GeoAsnFile) { & (Join-Path $root 'scripts/phase10.ps1') -Action install -Kind network -File $GeoAsnFile }
+        foreach ($source in @(@('location',$GeoLocationFile),@('network',$GeoAsnFile))) {
+            if ($source[1]) {
+                try {
+                    & (Join-Path $root 'scripts/phase10.ps1') -Action install -Kind $source[0] -File $source[1] | Out-Null
+                } catch {
+                    Write-Warning "The supplied GeoLite $($source[0]) file could not be installed. Existing sources were preserved."
+                }
+            }
+        }
         $geoStatus = Invoke-Probe geo --dir $geoDir
         $effectiveGeo = $geoStatus.location -eq 'available' -or $geoStatus.network -eq 'available'
         Write-Host "GeoLite location=$($geoStatus.location), ASN=$($geoStatus.network)"
@@ -419,6 +463,10 @@ try {
             try {
                 Start-Container attachment-scanner
                 $scannerId = Get-ContainerId attachment-scanner
+                $isolation = & docker inspect --format '{{.HostConfig.NetworkMode}} {{.HostConfig.ReadonlyRootfs}} {{.Config.User}}' $scannerId 2>$null
+                if ($LASTEXITCODE -ne 0 -or $isolation -ne 'none true 10001:10001') {
+                    throw 'The scanner does not match the expected network and filesystem boundary.'
+                }
                 $probe = 'import socket; s=socket.socket(socket.AF_UNIX); s.settimeout(1); s.connect("/run/traceon-static/scan.sock")'
                 $ready = $false
                 for ($n = 0; $n -lt 7 -and !$ready; $n++) {
@@ -432,12 +480,31 @@ try {
                 Write-Warning 'Attachment helper unavailable. Continuing with ordinary mailbox acquisition.'
             }
         }
+        if ($state.gmailReloadPending -and $private.gmail) {
+            foreach ($name in @('monitor','api')) {
+                $record = Get-OwnedProcess $name
+                if (!$record) { continue }
+                & taskkill.exe /PID $record.id /T /F *> $null
+                if (Get-OwnedProcess $name) { throw "Could not reload owned $name. Retry setup." }
+                $state.processes.Remove($name)
+                Save-State
+            }
+            $workerId = Get-ContainerId monitoring-worker
+            if ($workerId -and (Get-ContainerState $workerId) -in @('healthy','running','starting','unhealthy','restarting')) {
+                if ($state.services['monitoring-worker'] -ne $workerId) {
+                    throw 'Stop the existing monitoring worker with its original launcher before reloading Gmail.'
+                }
+                & docker stop --time 25 $workerId *> $null
+                if ($LASTEXITCODE -ne 0) { throw 'Could not reload the owned monitoring worker.' }
+            }
+        }
         Start-HostRole api
         Wait-Host api
         Start-Container monitoring-worker
         Start-HostRole monitor
         Start-HostRole frontend
         Wait-Host frontend -Proxy
+        $state.Remove('gmailReloadPending')
         $url = "http://localhost:$BrowserPort"
         Write-Host "Mailbox API ready at http://127.0.0.1:$ApiPort. Host monitor managed: $([bool](Get-OwnedProcess monitor))."
         Write-Host "Research worker: $effectiveResearch. Local Geo mount: $effectiveGeo. Attachment socket: $effectiveScanner."
