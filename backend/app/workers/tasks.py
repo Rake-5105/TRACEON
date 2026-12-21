@@ -34,6 +34,23 @@ def diagnostic_echo(self: Task, message: str) -> dict[str, Any]:
 
 
 @celery_app.task(
+    name="app.workers.intelligence_tick", ignore_result=True, acks_late=True,
+    reject_on_worker_lost=True, soft_time_limit=110, time_limit=125,
+)
+def intelligence_tick(token: str) -> None:
+    if not isinstance(token, str) or not re.fullmatch(r"[0-9a-f]{32}", token):
+        return
+    try:
+        from app.core.config import get_settings
+        from app.intelligence.refresh import run
+        from app.monitoring.runner import worker_service
+
+        run(worker_service(), get_settings(), token)
+    except Exception:
+        logger.warning("intelligence_delivery_interrupted")
+
+
+@celery_app.task(
     bind=True, name="app.workers.monitor_message", ignore_result=True,
     acks_late=True, reject_on_worker_lost=True, soft_time_limit=55, time_limit=65,
 )

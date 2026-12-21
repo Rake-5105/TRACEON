@@ -246,3 +246,9 @@ See the [Phase 10 report](PHASE_10_REPORT.md) for benchmarks and partial accepta
 - The additive migration to `0007_phase11_attachments` passed on an isolated prior schema and was applied locally. All 44 frozen data/model/evaluation hashes matched. Actual provider mailbox tests, scanned-PDF OCR, attachment-specific learned URL scoring and antivirus were unrun or deferred.
 
 See the [Phase 11 report](PHASE_11_REPORT.md) for timings, the initial integration failure and final acceptance.
+
+## Phase 12 validation
+
+- Backend Ruff and strict mypy passed, checking 62 application source files. The final non-integration pytest run had **179 passed, 7 deselected, 0 skipped** in 31.89 s with the restored public GeoIP fixtures.
+- The final integration pytest run had **7 passed, 179 deselected, 0 skipped** in 114.62 s. It used generated PostgreSQL schemas, real Redis/Celery, the acquisition-only worker, pinned public GeoIP fixtures and an isolated real Phase 11 scanner. The Phase 11 → 12 upgrade retained the fixture acquisition and the Celery task persisted its historical intelligence revision.
+- Compose configuration validated. Frontend TypeScript, ESLint and Vite production build passed through the npm wrapper. The test scanner was stopped. Live feeds, live mail, and the private pinned research profile were not exercised. See [Phase 12 acceptance and preliminary failures](PHASE_12_REPORT.md).

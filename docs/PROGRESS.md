@@ -4,6 +4,8 @@ Updated on 2026-12-21 (Asia/Calcutta)
 
 ## Current phase
 
+**Phase 12 implemented. Acceptance is PARTIAL.** Owner-scoped indicator capture, historical reassessment, JSON/CSV export and optional inbound feed adapters are implemented. PostgreSQL, Redis and Linux Celery fixture checks passed. Live credentialed feeds and research-profile regression remain unverified. See the [Phase 12 report](PHASE_12_REPORT.md) and [intelligence specification](THREAT_INTELLIGENCE_SPEC.md).
+
 **Phase 11 implemented. Acceptance is PARTIAL.** The isolated scanner provides static attachment inventory, OCR/QR and offline extracted URL indicators. Live mail, scanned-PDF rendering, AV and attachment-specific learned scoring remain unverified or deferred. See the [Phase 11 report](PHASE_11_REPORT.md) and [setup](ATTACHMENT_ANALYSIS_SETUP.md).
 
 **Phase 10 implemented. Acceptance is PARTIAL.** TRACEON includes offline City/Country and ASN lookup, mailbox consent, scoped results and a local geographic visualization. Public test MMDBs exercised the real reader. Owner-supplied licensed databases remain unconfigured. See the [Phase 10 report](PHASE_10_REPORT.md) and [setup](GEOLOCATION_SETUP.md).
@@ -114,4 +116,4 @@ The native PostgreSQL service on port 5432 was not modified. Docker Desktop was 
 
 The Starlette TestClient deprecation remains a maintenance item. The license metadata review and npm audit have limited scope. A separate Python vulnerability audit and distribution notice review remain open before distribution. The initial migration contains no domain tables. Production identity and authorization, multi-account monitoring and complete provider validation remain open. Phase 07 implements the initial local outbox, cursor recovery and WebSocket path.
 
-**Stop before Phase 12.** Phase 18 must record independent evidence for the deferred Phase 08 live two-mailbox lifecycle and live experimental ML gates. Preserve all held-out evaluation records and existing model artifacts.
+**Stop before Phase 13.** Phase 18 must record independent evidence for the deferred Phase 08 live two-mailbox lifecycle and live experimental ML gates. Preserve all held-out evaluation records and existing model artifacts.

@@ -49,3 +49,8 @@ All notable project changes are recorded here.
 - Added explicit additional-account consent, identity-bound reauthorization, durable per-mailbox recovery, and a shared fair scheduler.
 - Added owner-scoped mailbox activity, filtering and replay plus independent pause, resume, rename and disconnect controls.
 - Recorded the owner's completion of the Phase 06 live prerequisite while keeping the Phase 08 live demonstration separate.
+## Phase 12 — Threat intelligence and retroactive detection
+
+- Added independently disabled inbound URLhaus and AbuseIPDB adapters, local source-aware cache, expiry and owner-local findings.
+- Added opt-in historical indicator indexing, durable reassessment, owner-scoped API and redacted exports. Existing research predictions remain separate.
+- Added PostgreSQL migration and fixture coverage. See [Phase 12 results](docs/PHASE_12_REPORT.md).

@@ -1,4 +1,5 @@
 import hashlib
+import hmac
 import json
 import re
 from pathlib import Path
@@ -146,6 +147,10 @@ def digest(value: str | bytes) -> str:
 class Vault:
     def __init__(self, key: bytes):
         self.fernet = Fernet(key)
+        self._index_key = hmac.digest(key, b"traceon-intelligence-index-v1", "sha256")
+
+    def intelligence_key(self, kind: str, value: str) -> str:
+        return hmac.digest(self._index_key, f"{kind}\0{value}".encode(), "sha256").hex()
 
     def seal(self, purpose: str, binding: str, data: Secret) -> bytes:
         return self.fernet.encrypt(

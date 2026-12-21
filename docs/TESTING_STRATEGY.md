@@ -25,3 +25,6 @@ Use versioned, authorized fixtures; avoid committing raw mail. Mark synthetic sa
 ## Release gate
 
 Before a phase is marked complete, enumerate acceptance criteria, linked evidence/command and result. Block unsupported claims; document flakes and unresolved findings. Phase 18 must triage security issues and obtain explicit owner disposition for critical/high unresolved items. No tests have been run for the documentation-only Phase 00.
+## Phase 12 regression coverage
+
+Use local provider-shaped CSV and JSON fixtures and simulated HTTP failures, with both real integrations disabled. Test exact normalization, expiry, cache preservation, owner isolation, authenticated hunt/export, historical structured indexing and idempotent rollback. PostgreSQL and Redis/Linux Celery integration runs in generated schemas and queues. Use the existing Phase 10 MMDB and Phase 11 scanner fixtures for full acquisition regressions. See [Phase 12 results](PHASE_12_REPORT.md).

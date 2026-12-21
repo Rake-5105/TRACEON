@@ -73,3 +73,6 @@ Lookups are offline by default and require explicit EML or test mailbox consent.
 ## Phase 11 attachment processing
 
 Complex parsing is confined to a network-denied non-root Linux helper with a read-only root, resource limits and a narrowly mounted Unix socket. No source content is sent to network services or executed. Raw content and OCR/QR payloads are transient; validated, redacted findings are scoped and encrypted before retention. See the [scanner boundary and evidence contract](ATTACHMENT_ANALYSIS_SPEC.md).
+## Phase 12 intelligence privacy
+
+Mailbox indicator retention requires explicit test consent. Originals and lookup forms are protected with the existing scoped vault. A purpose-separated keyed digest supports equality joins. Owner audit entries omit values and cursors. Provider credentials are local secrets. Optional feed requests are inbound-only from fixed destinations and carry no message-derived data. Export is owner-local, bounded and redacted. Disable feed credentials and keep stored intelligence internal until licensing and retention decisions permit broader use. See [the Phase 12 data boundary](THREAT_INTELLIGENCE_SPEC.md).

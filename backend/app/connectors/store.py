@@ -632,6 +632,7 @@ class Mailboxes:
         infrastructure: bool = False,
         attachment_scan: bool = False,
         attachment_ocr: bool = False,
+        intelligence: bool = False,
     ) -> Secret:
         key = digest(token)
         with self.db.connect() as conn:
@@ -747,6 +748,13 @@ class Mailboxes:
                     attachment_ocr,
                     manual=True,
                 )
+            intelligence_ref = None
+            if intelligence:
+                from app.intelligence.store import capture
+
+                intelligence_ref = capture(
+                    conn, self, cid, generation, acquisition, links, scanned, manual=True,
+                )
             if created or new_result or forensic_created or geo_created or static_created:
                 from app.monitoring.service import event
 
@@ -777,6 +785,7 @@ class Mailboxes:
             forensic=forensic_ref,
             infrastructure=geo_ref,
             attachments=static_ref,
+            intelligence=intelligence_ref,
             timing_ms=dict(
                 acquisition=round(acquisition_ms, 2),
                 parsing=round(parse_ms, 2),

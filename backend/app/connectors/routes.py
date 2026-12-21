@@ -70,6 +70,7 @@ class Fetch(Input):
     infrastructure: bool = False
     attachments: bool = False
     attachment_ocr: bool = False
+    intelligence: bool = False
 
 
 def reject(code: str, status: int) -> HTTPException:
@@ -262,6 +263,7 @@ def acquire(request: Request, cid: ConnectionId, body: Fetch) -> Secret:
         infrastructure=body.infrastructure,
         attachment_scan=body.attachments,
         attachment_ocr=body.attachment_ocr,
+        intelligence=body.intelligence,
     )
 
 

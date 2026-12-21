@@ -96,3 +96,8 @@ Additive revision `0006_phase10_infrastructure` follows `0005_phase09_forensics`
 ## Phase 11 attachment findings
 
 Alembic revision `0007_phase11_attachments` follows `0006_phase10_infrastructure`. `mailbox_attachment_settings` stores consent and OCR choice per current connection generation. `mailbox_attachment_result` links an idempotent result to the acquisition and stores a vault-encrypted derived payload. Ownership joins through the existing acquisition and connection. Scanner output and acquisition references share the existing transactional committed event model.
+## Phase 12 intelligence tables
+
+Revision `0008_phase12_intelligence` follows `0007_phase11_attachments` and adds six tables. `ti_mailbox_preference` binds collection consent to connection generation. `ti_sighting` is unique per acquisition, kind and keyed indicator, with indexed equality and pending reads. `ti_finding` preserves source and owner/shared scope, protected values, versions, expiry and the matching cursor. `ti_revision` retains one assessment per sighting and triggering finding. `ti_schedule` retains durable lease, due and success/failure metadata. `ti_audit` records owner, operation, time and result count without indicator values.
+
+The acquisition-to-mailbox join is authoritative for sightings and revision access. Current evidence is evaluated against expiry independently from stored revisions. The migration preserves prior acquisition, rule, ML and cursor records.

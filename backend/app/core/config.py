@@ -25,6 +25,13 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     cors_origins: str = ""
     mailbox_private_dir: str = Field(default="", repr=False)
+    ti_urlhaus_enabled: bool = False
+    ti_urlhaus_key: SecretStr = Field(default=SecretStr(""), repr=False)
+    ti_urlhaus_interval: int = Field(default=1800, ge=300, le=86400)
+    ti_abuseipdb_enabled: bool = False
+    ti_abuseipdb_key: SecretStr = Field(default=SecretStr(""), repr=False)
+    ti_abuseipdb_interval: int = Field(default=21600, ge=21600, le=86400)
+    ti_cache_seconds: int = Field(default=86400, ge=3600, le=604800)
 
     @field_validator("dev_api_token")
     @classmethod

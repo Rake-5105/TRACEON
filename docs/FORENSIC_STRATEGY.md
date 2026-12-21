@@ -22,6 +22,8 @@ Validate MIME and magic bytes, filenames and archive structure; defend against p
 
 ## Threat intelligence and retroactive analysis
 
+Phase 12 implements exact owner-scoped matching, opt-in indexing, inbound-only feed sync and versioned intelligence revisions. See the [implemented intelligence contract](THREAT_INTELLIGENCE_SPEC.md).
+
 Normalize indicators; retain source, feed/version, retrieved/observed time, confidence, expiry and license. Cache with TTL, rate limit and offline fallback. External URL/hash lookup can disclose investigation interest; no body/attachment upload without explicit approval. On indicator/model change, create a new analysis run referencing prior result, record changed evidence and notify authorized investigators. Preserve verdict history and enable bulk hunting under tenant controls.
 
 ## Campaign correlation

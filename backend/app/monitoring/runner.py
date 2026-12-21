@@ -6,6 +6,7 @@ import signal
 from functools import lru_cache
 from pathlib import Path
 from threading import Event, Thread
+from time import monotonic
 
 from app.connectors.analysis import local_analyser
 from app.connectors.private import read_private
@@ -49,6 +50,8 @@ def main() -> None:
         service = worker_service()
     except (OSError, ValueError, RuntimeError):
         raise SystemExit("Protected monitoring settings unavailable.") from None
+    from app.intelligence.refresh import TASK as intelligence_task
+    from app.intelligence.refresh import dispatch as dispatch_intelligence
     from app.monitoring.idle import watch_imap
     from app.monitoring.notifications import watch_notifications
 
@@ -67,6 +70,7 @@ def main() -> None:
         )
 
     def relay() -> None:
+        next_intelligence = 0.0
         while not stop.is_set():
             try:
                 monitor.expire_abandoned()
@@ -75,6 +79,15 @@ def main() -> None:
                         break
             except Exception:
                 logger.warning("monitor_dispatch_retry")
+            if monotonic() >= next_intelligence and not stop.is_set():
+                next_intelligence = monotonic() + 10
+                try:
+                    dispatch_intelligence(service, lambda token: celery_app.send_task(
+                        intelligence_task, args=(token,), queue="mailbox-monitor",
+                        retry=False, expires=90, ignore_result=True,
+                    ))
+                except Exception:
+                    logger.warning("intelligence_dispatch_retry")
             stop.wait(1)
 
     thread = Thread(target=relay, name="mailbox-outbox", daemon=True)

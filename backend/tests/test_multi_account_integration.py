@@ -151,7 +151,7 @@ def test_upgrade_retains_legacy_cursor_and_rejects_foreign_acquisition(
                 )
             )
 
-    migrate(monkeypatch, url, "head")
+    migrate(monkeypatch, url, "0007_phase11_attachments")
     with db.connect() as conn:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
             "0007_phase11_attachments"

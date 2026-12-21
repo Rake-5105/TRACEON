@@ -143,3 +143,7 @@ The acquisition service and Linux worker reuse Phase 09 routing observations and
 ## Phase 11 isolated static scanner
 
 The mailbox worker submits a bounded copy of already acquired test MIME after consent and commits only derived results after existing generation/lease checks. The helper runs with no network namespace connectivity and supervises a per-request process with time, CPU, scratch and memory bounds. The worker shares a Unix socket channel without granting mailbox credentials. The existing authorized detail and WebSocket activity model surfaces the result reference. [Boundary and limits](ATTACHMENT_ANALYSIS_SPEC.md)
+
+## Phase 12 threat intelligence
+
+Explicitly authorized acquisitions write encrypted indicator sightings with indexed equality keys. The Windows monitor schedules durable intelligence leases on the existing Redis/Celery queue. Fixed, inbound-only feed adapters fetch independently of acquisition. PostgreSQL is the source of truth for current findings, expiry, reassessment cursors and append-only assessment revisions. Owner-scoped API queries join sightings to acquisitions and mailboxes. See [Phase 12 contracts](THREAT_INTELLIGENCE_SPEC.md).

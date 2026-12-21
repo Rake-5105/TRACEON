@@ -361,6 +361,10 @@ class Processor:
                     scanned,
                     ocr,
                 )
+            from app.intelligence.store import capture
+
+            capture(conn, self.svc, cid, generation, acquisition, links,
+                    scanned if static_ref is not None else None)
             # Retry and repeated provider hints never create duplicate verdict/alert records.
             if (
                 created

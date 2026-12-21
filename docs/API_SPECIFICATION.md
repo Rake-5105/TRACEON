@@ -124,3 +124,19 @@ Committed activity carries at most an infrastructure result ID and status. Curre
 ## Phase 11 static attachment routes
 
 Under `/api/v1/mailboxes`, GET and POST `/{cid}/attachments` view and change generation-scoped `enabled` and `ocr` preferences. POST requires the test-account acknowledgement, local owner session, authorized origin and CSRF. `POST /{cid}/acquire` optionally accepts `attachments` and `attachment_ocr`. Activity and acquisition responses expose a minimal `attachments` reference. GET `/{cid}/attachments/{rid}` decrypts the scoped structured result after owner authorization. There is no raw download or clickable URL response.
+## Phase 12 intelligence API
+
+All paths below are relative to `/api/v1/mailboxes/intelligence`. They use the existing development bearer token and authenticated owner session. POST requires the configured Origin and CSRF token. Sensitive indicators go in bounded JSON POST bodies. Responses use no-store, gated scope and sanitized errors.
+
+| Method and path | Operation |
+| --- | --- |
+| GET `/status` | Enabled providers, last success, failures, due times and reassessment status. |
+| GET/POST `/consent/{cid}` | Read or set generation-bound automatic indexing. POST accepts `{"test_account":true,"enabled":true}`. |
+| POST `/findings` | Owner-local assertion with `kind`, `value`, `classification`, a safe `reference`, and optional `ttl` seconds. |
+| POST `/lookup` | Exact local cache lookup by `kind` and `value`, with provenance and staleness. |
+| POST `/hunt` | Exact historical match with optional `mailbox`, `source`, `classification`, timezone-aware `acquired_from`/`acquired_to`, ML `verdict`, and `reassessment` filter. Defaults to 25, maximum 100. |
+| GET `/history/{aid}` | Versioned intelligence revisions for one owned acquisition, with `after` and `limit` (maximum 100). |
+| POST `/history/{aid}/index` | Explicitly index previously stored structured results for an owned test acquisition. Accepts `test_account: true` and at least one of `attachment_result`, `infrastructure_result`. |
+| POST `/export` | Download bounded owner-local assertions as `json` or `csv`. Supports optional `kind`, `after`, and `limit`. URL exports carry only defanged hosts. |
+
+Use returned `next_after` for pagination. CSV returns the cursor in `X-Next-After`. Manual mailbox acquisition accepts an optional `intelligence` boolean, default false. Exports omit sightings, mailbox IDs, paths, queries, provider feed rows and credentials. See [policy and limits](THREAT_INTELLIGENCE_SPEC.md).

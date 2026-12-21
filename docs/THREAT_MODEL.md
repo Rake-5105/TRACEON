@@ -41,3 +41,6 @@ OAuth scopes/public app verification, provider availability/quotas, malicious fi
 ## Phase 11 scanner boundary
 
 Threats include malformed parser input, archive traversal and expansion, active documents, QR payload leakage, slow jobs, compromised helpers and forged scan responses. The network-denied non-root scanner, single job, child kill, bounded MIME/ZIP/image/PDF limits, generated anonymous scratch, strict allowlisted replies, source hash binding, encrypted findings and owner-scoped API reduce those risks. A scanner crash or limit yields incomplete coverage. No static finding establishes benignness. See the [Phase 11 static contract](ATTACHMENT_ANALYSIS_SPEC.md).
+## Phase 12 threat intelligence
+
+Untrusted feed rows can poison results, exhaust memory or inject oversized or misleading values. Fixed destination, bounded non-redirecting fetch, typed field validation, explicit expiry and source-preserving assessments limit those effects. Source conflicts are visible. A provider outage leaves previous observations and local analysis intact. Owner filters derive from authenticated acquisition joins. Redacted exports omit mail identities and feed rows. Reassessment carries only internal lease IDs through the broker. Feed compromise can still produce false advisories. Equality keys conceal plaintext from a database-only reader but reveal repeat occurrences.

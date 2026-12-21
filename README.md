@@ -10,6 +10,8 @@ Phase 10 adds local IP infrastructure lookup and an offline world map. Use the [
 
 Phase 11 adds opt-in isolated static attachment analysis, raster OCR and QR detection. See the [setup guide](docs/ATTACHMENT_ANALYSIS_SETUP.md) and [implementation report](docs/PHASE_11_REPORT.md).
 
+Phase 12 adds opt-in threat indicator capture, versioned historical reassessment and owner-scoped intelligence export. The two optional inbound feed integrations start disabled. See the [intelligence specification](docs/THREAT_INTELLIGENCE_SPEC.md) and [validation report](docs/PHASE_12_REPORT.md).
+
 ## Project design
 
 Read [permanent agent instructions](AGENTS.md), [project context](docs/PROJECT_CONTEXT.md), [requirements](docs/REQUIREMENTS.md), [architecture](docs/ARCHITECTURE.md), [technology assessment](docs/TECHNOLOGY_ASSESSMENT.md), and [roadmap](docs/ROADMAP.md). The `docs/` directory specifies security, data, APIs, connectors, ML research, evidence handling, and acceptance criteria.
