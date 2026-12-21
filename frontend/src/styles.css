@@ -40,6 +40,18 @@ footer { margin-top: 30px; color: #6f7d95; text-align: center; font-size: 12px; 
   border-radius: 0.65rem;
 }
 .monitoring-panel label { display: block; margin-block: 0.35rem; }
+.geo-figure { margin: 1rem 0; }
+.geo-world { display: block; width: 100%; max-width: 52rem; border: 1px solid #426383;
+  border-radius: .5rem; background: #0b1829; }
+.geo-land { fill: #2d465e; stroke: #829bb4; stroke-width: .27; }
+.geo-area { fill-opacity: .27; stroke-width: .45; }
+.geo-link { fill: #48e1cb; stroke: #74f8e8; }
+.geo-relay { fill: #ffb94a; stroke: #ffcd7a; }
+.geo-selected { fill-opacity: .64; stroke-width: .9; }
+.geo-table { overflow-x: auto; }
+.geo-table table { width: 100%; text-align: left; border-collapse: collapse; }
+.geo-table th, .geo-table td { padding: .55rem; vertical-align: top; border-bottom: 1px solid #426383; }
+.geo-table caption { text-align: left; margin: .6rem 0; }
 .monitoring-counts { display: flex; flex-wrap: wrap; gap: 0.6rem 1.3rem; }
 .monitoring-counts dt { text-transform: capitalize; }
 .monitoring-counts dd { margin-inline: 0; font-weight: 600; }

@@ -227,3 +227,13 @@ After the legacy missing-checkpoint fix, all four focused multi-account tests pa
 | Live provider forensic evidence and current DNS | No run. Phase 08 two-mailbox and live experimental ML verification move to Phase 18. |
 
 The signed replay measured 50 warm samples and the provider fixture measured three added analyzer samples. Exact latencies, limitations, service commands and acceptance statuses are in the [Phase 09 report](PHASE_09_REPORT.md). Overall acceptance is PARTIAL pending approved durable raw-header retention and broader protocol verification.
+
+## Phase 10 validation · 21 December 2026
+
+- **145 non-integration tests passed** (5 deselected) and **5 PostgreSQL, Redis and Linux Celery integration cases passed** (145 deselected). Both runs recorded zero failures and zero skips. Ruff and strict mypy passed.
+- The isolated Phase 09 → 10 upgrade preserved previous data, then local development migrated to `0006_phase10_infrastructure`.
+- The worker acquired six test messages across two mailboxes and created three encrypted infrastructure records for the opted-in mailbox and zero for the other. The three analyzer stages measured 0.374, 0.628 and 0.816 ms. The pinned research regression preserved three `BELOW_RESEARCH_THRESHOLD` results.
+- TypeScript, ESLint, build and authenticated Chrome passed. The browser displayed one labelled fixture map area, suppressed it when filtering to excluded observations and made no external page requests.
+- The EML PowerShell demo recorded one eligible and one excluded. No licensed sources were configured, so real data verification was unrun. All 44 frozen artifact digests matched.
+
+See the [Phase 10 report](PHASE_10_REPORT.md) for benchmarks and partial acceptance.

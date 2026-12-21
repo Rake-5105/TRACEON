@@ -102,3 +102,10 @@ These sources support the specific limits summarized in the connector and forens
 - D-044. Require an authenticated receiver context bound to mailbox, acquisition hash, source indices and observation time. Default to untrusted embedded claims. Disable network enrichment. Verify RSA-SHA256 DKIM in offline tests with locked dkimpy 1.1.8 and injected TXT data. Limit independent DMARC to a strict exact-domain subset and ARC to structure.
 - D-045. Keep forensic output advisory and independent of the Phase 05 model. Use the existing committed activity stream with a status and scoped result reference. Carry only eligible, attested public ingress indicators into the Phase 10 contract.
 - D-046. Per the owner, defer Phase 08's simultaneous live mailbox and live experimental ML gates to Phase 18.
+
+## Phase 10 offline infrastructure decisions
+
+- D-047. Reuse Phase 09 source-indexed IP observations and the Phase 04 URL parser. Apply a second conservative eligibility check at the lookup boundary. Default untrusted relay claims to excluded and never infer a sender location.
+- D-048. Use pinned maxminddb 3.3.0 with independent local City/Country and ASN datasets supplied by the owner. Install via immutable version files and atomic manifest publication. Use a read-only worker bind, per-process readers and bounded cache. Fail closed on unavailable/stale assets, with no external fallback.
+- D-049. Store encrypted acquisition-scoped occurrence provenance, source versions and original status. Keep vendor estimates out of durable storage and bind authorized detail lookup to the same healthy source versions. Add the Natural Earth offline area view without a remote map dependency.
+- D-050. Defer DNS and RDAP. Keep existing model behavior and earlier live acceptance gates.

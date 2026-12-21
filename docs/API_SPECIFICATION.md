@@ -107,3 +107,16 @@ All routes are under `/api/v1/mailboxes` and use the existing local development 
 | GET `/{connection}/forensics/{acquisition}` | Decrypts only the requesting owner's scoped acquisition result. An unavailable or foreign acquisition returns 404. |
 
 An acquisition and its committed activity can carry an optional `forensic` object containing `id` and `status`. On a failed forensic attempt, status `unavailable` may omit the ID. Recipients use the scoped detail endpoint. The report contains `status`, `parser`, `policy`, `advisory_only`, `provenance`, `defects`, `field_indices`, `identity`, `authentication`, `routing`, `findings` and `timing_ms`. `authentication.reported` is separate from `spf`, `dkim`, `dmarc` and `arc` assessments. Forensics and research analysis retain independent authorization. All output is structured text. Raw header display, historical reanalysis and network validation require separate future policy.
+
+## Phase 10 infrastructure API
+
+All endpoints use the existing local development bearer and scoped mailbox owner session. Mutation also requires the configured Origin, CSRF protection, and explicit test-account consent for account settings.
+
+| Path under `/api/v1/mailboxes` | Behavior |
+| --- | --- |
+| GET `/{connection}/infrastructure` | Return the current connection-generation `enabled` setting and `external: false`. A missing setting is disabled. |
+| POST `/{connection}/infrastructure` | Set account-level opt-in via `{enabled, test_account: true}`. |
+| POST `/{connection}/acquire` | Optional `infrastructure: true` grants a single acquisition's lookup independently of mailbox and forensic settings. |
+| GET `/{connection}/infrastructure/{result}` | Read the authorized occurrence record, status, eligible count, source versions and scoped local estimates. Current session, mailbox identity, generation and consent govern lookup. |
+
+Committed activity carries at most an infrastructure result ID and status. Current local data is returned only when its edition/digest matches the original evaluation. Old source versions, missing or stale databases, absence of authorized lookup, and excluded observations each have explicit status. No general IP query, refresh or export route is provided. See the [evidence contract](INFRASTRUCTURE_SPEC.md).

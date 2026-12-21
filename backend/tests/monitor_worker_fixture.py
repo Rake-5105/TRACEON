@@ -48,6 +48,8 @@ def provider(request):
         return httpx.Response(404)
     assert key.startswith("fixture-")
     suffix = b"alternate representation" if key.endswith("-changed") else b""
+    if os.getenv("P10_FIXTURE_DATA"):
+        suffix += b' <a href="https://89.160.20.112/fixture">Local lookup only</a>'
     return httpx.Response(
         200,
         json={
@@ -66,6 +68,19 @@ def service():
         owners={"sample-owner": PasswordHasher().hash("fixture-only-password")},
         research_enabled=os.environ.get("P07_FIXTURE_RESEARCH") == "1",
     )
+    if directory := os.getenv("P10_FIXTURE_DATA"):
+        from app.infrastructure import store as geo_store
+        from app.infrastructure.provider import LocalProvider
+
+        root = Path(directory)
+        reader = LocalProvider(
+            root,
+            fixtures={
+                "location": root / "GeoIP2-City-Test.mmdb",
+                "network": root / "GeoLite2-ASN-Test.mmdb",
+            },
+        )
+        geo_store.local = lambda: reader
     analyse = None
     if config.research_enabled:
         from app.monitoring.research_runtime import research_analyser

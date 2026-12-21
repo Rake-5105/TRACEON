@@ -6,6 +6,8 @@ Gmail consent and single-message acquisition have been tested with a dedicated a
 
 Phase 09 adds offline, opt-in header and authentication forensics for local EML and test mailbox acquisitions. See the [safe demo](docs/PHASE_09_FORENSIC_SETUP.md) and [validation report](docs/PHASE_09_REPORT.md). The remaining Phase 08 live two-mailbox and live experimental ML checks are assigned to Phase 18.
 
+Phase 10 adds local IP infrastructure lookup and an offline world map. Use the [GeoLite setup guide](docs/GEOLOCATION_SETUP.md) and [Phase 10 report](docs/PHASE_10_REPORT.md).
+
 ## Project design
 
 Read [permanent agent instructions](AGENTS.md), [project context](docs/PROJECT_CONTEXT.md), [requirements](docs/REQUIREMENTS.md), [architecture](docs/ARCHITECTURE.md), [technology assessment](docs/TECHNOLOGY_ASSESSMENT.md), and [roadmap](docs/ROADMAP.md). The `docs/` directory specifies security, data, APIs, connectors, ML research, evidence handling, and acceptance criteria.

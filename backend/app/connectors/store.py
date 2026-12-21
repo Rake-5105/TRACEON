@@ -628,6 +628,7 @@ class Mailboxes:
         score: bool,
         *,
         forensic: bool = False,
+        infrastructure: bool = False,
     ) -> Secret:
         key = digest(token)
         with self.db.connect() as conn:
@@ -665,7 +666,7 @@ class Mailboxes:
             raise
         acquired_at = utc()
         acquisition_ms = (time.perf_counter() - fetched) * 1000
-        parsed, sha, parse_ms = self.inspect_message(message)
+        parsed, sha, parse_ms, links = self.inspect_message(message)
         analysis: Secret = {"status": "disabled" if not score else "unavailable"}
         inference_ms = None
         with self.db.begin() as conn:
@@ -713,7 +714,23 @@ class Mailboxes:
                 forensic_ref, forensic_created = save(
                     conn, self, cid, acquisition, message, acquired_at
                 )
-            if created or new_result or forensic_created:
+            geo_ref: Secret | None = None
+            geo_created = False
+            if infrastructure:
+                from app.infrastructure.store import save as save_infrastructure
+
+                geo_ref, geo_created = save_infrastructure(
+                    conn,
+                    self,
+                    cid,
+                    acquisition,
+                    message,
+                    acquired_at,
+                    links,
+                    generation=generation,
+                    manual=True,
+                )
+            if created or new_result or forensic_created or geo_created:
                 from app.monitoring.service import event
 
                 event(
@@ -724,6 +741,7 @@ class Mailboxes:
                     source="manual",
                     observations=summary,
                     **({"forensic": forensic_ref} if forensic_ref else {}),
+                    **({"infrastructure": geo_ref} if geo_ref else {}),
                     retrieval_ms=round(acquisition_ms, 2),
                     parse_ms=round(parse_ms, 2),
                     inference_ms=inference_ms,
@@ -739,6 +757,7 @@ class Mailboxes:
             parsing=parsed,
             analysis=analysis,
             forensic=forensic_ref,
+            infrastructure=geo_ref,
             timing_ms=dict(
                 acquisition=round(acquisition_ms, 2),
                 parsing=round(parse_ms, 2),
@@ -746,7 +765,7 @@ class Mailboxes:
             ),
         )
 
-    def inspect_message(self, message: Acquired) -> tuple[Secret, str, float]:
+    def inspect_message(self, message: Acquired) -> tuple[Secret, str, float, tuple[str, ...]]:
         if not message.mime or len(message.mime) > self.config.max_mime:
             raise Unavailable(
                 "message_too_large" if message.mime else "invalid_mime",
@@ -767,6 +786,7 @@ class Mailboxes:
             ),
             sha,
             parse_ms,
+            parsed.links or (),
         )
 
     def save_acquisition(

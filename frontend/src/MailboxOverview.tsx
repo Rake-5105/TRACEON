@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ObservationsView, type Observations } from "./Monitoring";
+import Infrastructure, { type InfrastructureRef } from "./Infrastructure";
 import { formatStatus as label } from "./api";
 import ForensicAnalysis, { type ForensicRef } from "./ForensicAnalysis";
 
@@ -10,7 +11,8 @@ export type AccountSummary = {
 };
 type Change = {
   id: string; mailbox: string; label: string | null; provider: string; kind: string;
-  state: string; at: string; detail: { retrieval_ms?: number; observations?: Observations; forensic?: ForensicRef };
+  state: string; at: string; detail: { retrieval_ms?: number; observations?: Observations; forensic?: ForensicRef;
+    infrastructure?: InfrastructureRef };
 };
 type Snapshot = {
   counts: Record<string, number>; mailboxes: AccountSummary[]; events: Change[];
@@ -145,6 +147,8 @@ function Activity({ mailbox, request, onSummary, onExpired }: {
           <ObservationsView data={item.detail.observations} />}
         {item.detail.forensic && <ForensicAnalysis mailbox={item.mailbox} request={request}
           result={item.detail.forensic} />}
+        {item.detail.infrastructure && <Infrastructure mailbox={item.mailbox} request={request}
+          result={item.detail.infrastructure} />}
       </li>)}</ul>
       {older && entries.length < 150 &&
         <button type="button" disabled={loadingOlder} onClick={() => void previous()}>

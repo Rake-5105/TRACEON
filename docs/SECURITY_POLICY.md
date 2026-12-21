@@ -65,3 +65,7 @@ The test mailbox opt-in allows bounded structured header findings. Each manual a
 The parser treats embedded authentication and routing as untrusted claims unless an independently authenticated, digest-bound receiving context establishes provenance. The product has no configured real receiver attestation source and makes no message-derived DNS, SMTP or HTTP lookups. The fixture verifier uses local controlled records. A source or rule observation cannot change a mailbox, classify a person or modify an experimental model verdict.
 
 Raw MIME, exact header bytes, message bodies and attachments remain in memory. The worker writes encrypted structured findings and digests; the activity stream carries only a status and reference. Details require an owner session and mailbox authorization. The renderer uses plain text. Durable raw headers, retention duration, disposal and audited export require separate approval.
+
+## Phase 10 infrastructure privacy
+
+Lookups are offline by default and require explicit EML or test mailbox consent. Workers and reads check mailbox scope and connection generation. Ineligible and unverified indicators are blocked at the relevant lookup boundary. DNS, RDAP, remote map tiles, URL requests and target contact are unavailable. Owner-installed MMDB files mount read-only and are excluded from Git and worker build context. Stored output is limited to encrypted occurrence evidence and source status. Shared process caches contain only normalized lookup values bounded by source version, TTL and size.

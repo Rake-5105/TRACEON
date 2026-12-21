@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { formatStatus as label } from "./api";
+import Infrastructure, { InfrastructureConsent, type InfrastructureRef } from "./Infrastructure";
 import ForensicAnalysis, { ForensicConsent, type ForensicRef } from "./ForensicAnalysis";
 
 type Transport = "gmail_history" | "graph_delta" | "imap_poll" | "imap_idle"
@@ -14,6 +15,7 @@ type Change = { id: string; state: string; kind: string; at: string; detail: {
   retrieval_ms?: number; parse_ms?: number; inference_ms?: number | null; queue_wait_ms?: number;
   reason?: string; version?: string; discovered?: number; observations?: Observations;
   forensic?: ForensicRef;
+  infrastructure?: InfrastructureRef;
 } };
 type Snapshot = {
   state: string; enabled: boolean; experimental: boolean; transport: Transport;
@@ -130,6 +132,7 @@ export default function Monitoring({ id, csrf, research, request }: Props) {
   return <section className="monitoring-panel" aria-label="Inbox monitoring">
     <h3>Inbox monitoring</h3>
     <ForensicConsent mailbox={id} request={request} csrf={csrf} />
+    <InfrastructureConsent mailbox={id} request={request} csrf={csrf} />
     {error && <p role="alert" className="error-banner">{error}</p>}
     {!view ? <p>Loading monitoring status…</p> : <>
       <p role="status"><strong>{label(view.state)}</strong> · {transports[view.transport]}
@@ -165,6 +168,8 @@ export default function Monitoring({ id, csrf, research, request }: Props) {
               <ObservationsView data={item.detail.observations} />}
             {item.detail.forensic && <ForensicAnalysis mailbox={id} request={request}
               result={item.detail.forensic} />}
+            {item.detail.infrastructure && <Infrastructure mailbox={id} request={request}
+              result={item.detail.infrastructure} />}
           </li>)}</ul>
       </details>}
     </>}

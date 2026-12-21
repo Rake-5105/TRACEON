@@ -12,6 +12,8 @@ from app.connectors.schema import connections
 from app.connectors.store import Mailboxes, utc
 from app.forensics.store import enabled as forensic_enabled
 from app.forensics.store import save as save_forensics
+from app.infrastructure.store import enabled as infrastructure_enabled
+from app.infrastructure.store import save as save_infrastructure
 from app.monitoring.schema import jobs, results
 from app.monitoring.service import (
     ADVISORIES,
@@ -255,9 +257,9 @@ class Processor:
             message = adapter.fetch(secret, reference, self.svc.config.max_mime)
             acquired_at = utc()
             fetch_ms = round((time.perf_counter() - started) * 1000, 2)
-            _, digest, parse_ms = self.svc.inspect_message(message)
+            _, digest, parse_ms, links = self.svc.inspect_message(message)
             return self.finish(
-                job, reference, message, digest, acquired_at, started_at, fetch_ms, parse_ms
+                job, reference, message, digest, acquired_at, started_at, fetch_ms, parse_ms, links
             )
         except Unavailable as error:
             return self.failed(job, error)
@@ -272,6 +274,7 @@ class Processor:
         started_at: float,
         fetch_ms: float,
         parse_ms: float,
+        links: tuple[str, ...],
     ) -> str:
         cid, generation = job["connection"], job["generation"]
         with self.db.begin() as conn:
@@ -312,11 +315,25 @@ class Processor:
                 forensic_ref, forensic_created = save_forensics(
                     conn, self.svc, cid, acquisition, message, acquired_at
                 )
+            geo_ref: Secret | None = None
+            geo_created = False
+            if infrastructure_enabled(conn, cid, generation):
+                geo_ref, geo_created = save_infrastructure(
+                    conn,
+                    self.svc,
+                    cid,
+                    acquisition,
+                    message,
+                    acquired_at,
+                    links,
+                    generation=generation,
+                )
             # Retry and repeated provider hints never create duplicate verdict/alert records.
             if (
                 created
                 or new_result
                 or forensic_created
+                or geo_created
                 or state["experimental"]
                 and verdict not in VERDICTS
             ):
@@ -329,6 +346,7 @@ class Processor:
                     version=RESEARCH_VERSION if verdict in VERDICTS else None,
                     observations=summary,
                     **({"forensic": forensic_ref} if forensic_ref else {}),
+                    **({"infrastructure": geo_ref} if geo_ref else {}),
                     provider_time=message.received,
                     discovered_at=job["discovered_at"],
                     retrieved_at=acquired_at,

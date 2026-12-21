@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)]
     [ValidateSet('prepare','api','frontend','monitor','worker','status','stop-worker','tests','integration')]
     [string]$Action,
-    [switch]$Research
+    [switch]$Research,
+    [switch]$Geo
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -29,6 +30,7 @@ try {
     } elseif ($Action -in @('worker','stop-worker','status')) {
         $files = @('-f', 'compose.yaml', '-f', 'compose.phase07.yaml')
         if ($Research) { $files += @('-f', 'compose.phase07-research.yaml') }
+        if ($Geo) { $files += @('-f', 'compose.phase10.yaml') }
         if ($Action -eq 'worker') {
             $protected = & $phase06 -Action config
             $env:PHASE07_PRIVATE_DIR = Split-Path -Parent $protected

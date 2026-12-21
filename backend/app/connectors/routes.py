@@ -62,6 +62,7 @@ class Fetch(Input):
     handle: str = Field(pattern=r"^[a-zA-Z0-9_-]{32}$")
     experimental: bool = False
     forensic: bool = False
+    infrastructure: bool = False
 
 
 def reject(code: str, status: int) -> HTTPException:
@@ -245,7 +246,42 @@ def inbox(request: Request, cid: ConnectionId, body: Page) -> Secret:
 @router.post("/{cid}/acquire")
 def acquire(request: Request, cid: ConnectionId, body: Fetch) -> Secret:
     svc, owner = acting(request, mutate=True)
-    return svc.acquire(owner, cid, body.handle, body.experimental, forensic=body.forensic)
+    return svc.acquire(
+        owner,
+        cid,
+        body.handle,
+        body.experimental,
+        forensic=body.forensic,
+        infrastructure=body.infrastructure,
+    )
+
+
+@router.get("/{cid}/infrastructure")
+def infrastructure_status(request: Request, cid: ConnectionId) -> Secret:
+    from app.infrastructure.store import enabled
+
+    svc, owner = acting(request)
+    with svc.db.connect() as conn:
+        svc.alive(conn, owner)
+        row = svc.connection(conn, owner, cid)
+        permitted = row["status"] == "connected" and enabled(conn, cid, row["generation"])
+    return {"enabled": permitted, "external": False}
+
+
+@router.post("/{cid}/infrastructure")
+def infrastructure_consent(request: Request, cid: ConnectionId, body: ForensicConsent) -> Secret:
+    from app.infrastructure.store import configure
+
+    svc, owner = acting(request, mutate=True)
+    return configure(svc, owner, cid, body.enabled)
+
+
+@router.get("/{cid}/infrastructure/{rid}")
+def infrastructure_detail(request: Request, cid: ConnectionId, rid: ConnectionId) -> Secret:
+    from app.infrastructure.store import detail
+
+    svc, owner = acting(request)
+    return detail(svc, owner, cid, rid)
 
 
 @router.get("/{cid}/forensics")

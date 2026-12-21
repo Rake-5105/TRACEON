@@ -88,3 +88,7 @@ Alembic revision `0005_phase09_forensics` follows `0004_phase08_accounts`.
 | `mailbox_forensic_result` | Acquisition, parser, policy and context form the primary key. The FK points to the owning acquisition. Stores status and encrypted structured payload. |
 
 The owner and connection are checked through the existing acquisition-to-mailbox association. The encrypted envelope binds the mailbox, acquisition and versions. The payload carries the acquisition and header digests and provenance. The system uses the same transaction for the acquisition, structured result and activity reference, with a savepoint to isolate forensic failure. Raw MIME and header bytes remain transient. Durable raw artifact custody and retention belong to a separately approved path.
+
+## Phase 10 · Infrastructure evidence
+
+Additive revision `0006_phase10_infrastructure` follows `0005_phase09_forensics`. `mailbox_infrastructure_settings` stores connection ID, generation and local opt-in. `mailbox_infrastructure_result` stores the acquisition FK and encrypted evidence keyed by scoped source context, digest, policy, consent mode and generation. Existing connection/acquisition owner joins protect lookup. The encrypted payload includes observations, original statuses, source digests and timestamps. City and ASN values remain transient. Committed events carry scoped result references. There is no additional database or persistent cache.

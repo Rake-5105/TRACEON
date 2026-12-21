@@ -135,3 +135,7 @@ Account controls derive scope from the local owner session and the verified prov
 ## Phase 09 header forensics
 
 Manual acquisition and the leased, provider-neutral worker pass the same acquired bytes to the shared analyzer when consent permits it. The module computes byte provenance and emits advisory identity, authentication and relay observations beside the existing Phase 05 result. Its transaction adds an encrypted structured result and a minimal reference to existing committed activity. A forensic failure leaves the acquisition available for its usual completion. Frontend details load through the authenticated mailbox API. No message-derived external enrichment is enabled. The [implemented forensic policy](FORENSIC_STRATEGY.md) defines the trust model and the Phase 10 IP indicator contract.
+
+## Phase 10 offline infrastructure lookup
+
+The acquisition service and Linux worker reuse Phase 09 routing observations and Phase 04 URL parsing. Explicit consent enables bounded MMDB lookup. The existing acquisition transaction isolates optional enrichment via a savepoint and publishes only committed references. The authorized detail endpoint supplies independently versioned location and network context to the local world outline. The data sources and cache have no network fallback. [Infrastructure contract](INFRASTRUCTURE_SPEC.md)

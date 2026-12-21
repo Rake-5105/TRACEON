@@ -60,4 +60,4 @@ A single harmless RSA-2048 signed EML was repeated 50 times after three warm-ups
 
 Linux numbers are the three opted-in worker results across its initial run and restart, with DKIM verification disabled during acquisition. The Linux snapshot after the parallel run was 0.98% CPU and 185.4 MiB memory against a 5.788 GiB container allowance. This is container memory at the snapshot. The fixture's parallel stage p50 across two acquisitions was 439.43 ms queue wait, 1,129.33 ms mocked provider retrieval and 2.75 ms EML parsing. The retrieval fixture includes a deliberate rendezvous. Reported analyzer times exclude encryption and database commit. Production throughput, network DNS, peak per-stage memory and observed live mailbox-to-persistence overhead were outside this measurement.
 
-Phase 10 remains subject to project-owner approval.
+The project owner confirmed the Phase 09 implementation and authorized Phase 10. The acceptance limits above remain open. See the [Phase 10 report](PHASE_10_REPORT.md).

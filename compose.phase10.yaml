@@ -1,0 +1,12 @@
+# Optional local database mount for the existing mailbox worker.
+services:
+  monitoring-worker:
+    environment:
+      TRACEON_GEO_DIR: /run/traceon-enrichment
+    volumes:
+      - type: bind
+        source: ${TRACEON_GEO_HOST_DIR:-./storage/enrichment}
+        target: /run/traceon-enrichment
+        read_only: true
+        bind:
+          create_host_path: false

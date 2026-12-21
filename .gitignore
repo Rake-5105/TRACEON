@@ -37,6 +37,7 @@ models/**
 *.onnx
 *.h5
 *.parquet
+*.mmdb
 
 # Python and frontend environments/builds
 /.tools/

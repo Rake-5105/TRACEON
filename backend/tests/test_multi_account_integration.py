@@ -33,6 +33,9 @@ from app.connectors.store import Mailboxes
 from app.forensics.schema import results as forensic_results
 from app.forensics.store import configure as configure_forensics
 from app.forensics.store import detail as forensic_detail
+from app.infrastructure import store as geo_store
+from app.infrastructure.provider import LocalProvider
+from app.infrastructure.schema import results as geo_results
 from app.monitoring.runner import TASK
 from app.monitoring.schema import events, jobs, monitors
 from app.monitoring.service import Monitoring
@@ -150,13 +153,14 @@ def test_upgrade_retains_legacy_cursor_and_rejects_foreign_acquisition(
     migrate(monkeypatch, url, "head")
     with db.connect() as conn:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
-            "0005_phase09_forensics"
+            "0006_phase10_infrastructure"
         )
         assert conn.execute(
             select(monitors.c.cursor).where(monitors.c.connection == a)
         ).scalar_one() == (b"legacy-cursor")
         assert conn.execute(select(acquisitions.c.digest)).scalar_one() == "digest"
         assert conn.execute(select(func.count()).select_from(forensic_results)).scalar_one() == 0
+        assert conn.execute(select(func.count()).select_from(geo_results)).scalar_one() == 0
 
 
 def test_same_provider_linux_parallel_restart_and_cap(isolated_database, monkeypatch):
@@ -182,6 +186,17 @@ def test_same_provider_linux_parallel_restart_and_cap(isolated_database, monkeyp
         P07_FIXTURE_KEY=key.decode(),
     )
 
+    fixtures = Path(__file__).resolve().parents[2] / ".cache" / "phase10-fixtures"
+    paths = {
+        "location": fixtures / "GeoIP2-City-Test.mmdb",
+        "network": fixtures / "GeoLite2-ASN-Test.mmdb",
+    }
+    has_fixture = all(path.exists() for path in paths.values())
+    reader = LocalProvider(fixtures, fixtures=paths if has_fixture else None)
+    monkeypatch.setattr(geo_store, "local", lambda: reader)
+    if has_fixture:
+        env["P10_FIXTURE_DATA"] = "/tmp/phase10-data"
+
     def launch():
         fixture = Path(__file__).with_name("monitor_worker_fixture.py")
         options = [
@@ -195,6 +210,15 @@ def test_same_provider_linux_parallel_restart_and_cap(isolated_database, monkeyp
             )
             for arg in ("--env", name)
         ]
+        if has_fixture:
+            options.extend(
+                (
+                    "--env",
+                    "P10_FIXTURE_DATA",
+                    "--mount",
+                    f'type=bind,"source={fixtures}",target=/tmp/phase10-data,readonly',
+                )
+            )
         reply = docker(
             "run",
             "-d",
@@ -336,6 +360,7 @@ def test_same_provider_linux_parallel_restart_and_cap(isolated_database, monkeyp
 
     try:
         configure_forensics(svc, owner, a, True)
+        geo_store.configure(svc, owner, a, True)
         launch()
         mail["multi-a"] = (101, ["fixture-shared"])
         due(a)
@@ -447,7 +472,36 @@ def test_same_provider_linux_parallel_restart_and_cap(isolated_database, monkeyp
             "PHASE09_FORENSIC_WORKER",
             json.dumps({"opted_in": 3, "opted_out": 0, "timing_ms": forensic_samples}),
         )
+        with db.connect() as conn:
+            stored_geos = conn.execute(
+                select(geo_results.c.id, acquisitions.c.connection).join(
+                    acquisitions,
+                    acquisitions.c.id == geo_results.c.acquisition,
+                )
+            ).all()
+        assert len(stored_geos) == 3 and {row.connection for row in stored_geos} == {a}
+        geo_refs = [
+            row.detail["infrastructure"] for row in stage_rows if "infrastructure" in row.detail
+        ]
+        assert {ref["id"] for ref in geo_refs} == {row.id for row in stored_geos}
+        geo_reports = [geo_store.detail(svc, owner, a, ref["id"]) for ref in geo_refs]
+        if has_fixture:
+            assert all(row["enriched"] == 1 for row in geo_reports)
+        print(
+            "PHASE10_WORKER",
+            json.dumps(
+                {
+                    "opted_in": len(geo_reports),
+                    "opted_out": 0,
+                    "real_test_reader": has_fixture,
+                    "stage_ms": [row["original_lookup_ms"] for row in geo_reports],
+                }
+            ),
+        )
+        geo_store.configure(svc, owner, a, False)
+        assert not geo_store.detail(svc, owner, a, geo_refs[0]["id"])["enriched"]
         svc.disconnect(owner, a)
+        reader.close()
         assert monitor.view(owner, b)["enabled"]
         resources = docker(
             "stats", "--no-stream", "--format", "{{.CPUPerc}} {{.MemUsage}}", container, check=False
