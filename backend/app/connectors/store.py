@@ -18,7 +18,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Connection, RowMapping
 
 from app import attachments as static
-from app.features import VERSION, parse_message
+from app.features import VERSION, Message, parse_message
 
 from .accounts import profiles
 from .contract import Acquired, Adapter, ConnectionState, Identity, MessageRef, Secret, Unavailable
@@ -670,7 +670,7 @@ class Mailboxes:
             raise
         acquired_at = utc()
         acquisition_ms = (time.perf_counter() - fetched) * 1000
-        parsed, sha, parse_ms, links = self.inspect_message(message)
+        parsed, sha, parse_ms, links, analysis_input = self.inspect_message(message)
         scanned = static.scan(message.mime, attachment_ocr) if attachment_scan else None
         analysis: Secret = {"status": "disabled" if not score else "unavailable"}
         inference_ms = None
@@ -755,6 +755,15 @@ class Mailboxes:
                 intelligence_ref = capture(
                     conn, self, cid, generation, acquisition, links, scanned, manual=True,
                 )
+            from app.insights.store import capture as capture_insights
+
+            capture_insights(
+                conn, self, cid, generation, acquisition, message, analysis_input, links,
+                scanned if static_ref and static_ref.get("id") else None,
+                context=dict(
+                    forensics=forensic_ref, infrastructure=geo_ref, attachments=static_ref,
+                ),
+            )
             if created or new_result or forensic_created or geo_created or static_created:
                 from app.monitoring.service import event
 
@@ -793,7 +802,9 @@ class Mailboxes:
             ),
         )
 
-    def inspect_message(self, message: Acquired) -> tuple[Secret, str, float, tuple[str, ...]]:
+    def inspect_message(
+        self, message: Acquired,
+    ) -> tuple[Secret, str, float, tuple[str, ...], Message]:
         if not message.mime or len(message.mime) > self.config.max_mime:
             raise Unavailable(
                 "message_too_large" if message.mime else "invalid_mime",
@@ -815,6 +826,7 @@ class Mailboxes:
             sha,
             parse_ms,
             parsed.links or (),
+            parsed,
         )
 
     def save_acquisition(

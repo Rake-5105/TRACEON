@@ -12,6 +12,8 @@ dependencies = [
     "pyjwt[crypto]>=2.10,<3",
     "websockets>=15,<17",
     "maxminddb==3.3.0",
+    "networkx==3.6.1",
+    "scikit-learn==1.10.0",
 ]
 
 [tool.uv]

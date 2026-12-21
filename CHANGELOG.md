@@ -54,3 +54,9 @@ All notable project changes are recorded here.
 - Added independently disabled inbound URLhaus and AbuseIPDB adapters, local source-aware cache, expiry and owner-local findings.
 - Added opt-in historical indicator indexing, durable reassessment, owner-scoped API and redacted exports. Existing research predictions remain separate.
 - Added PostgreSQL migration and fixture coverage. See [Phase 12 results](docs/PHASE_12_REPORT.md).
+
+## Phase 13 — Campaign correlation and behavioral intelligence
+
+- Added opt-in mailbox-local lead graphs, corroborated template matching and bounded DBSCAN.
+- Added chronological behavioral baselines, interpretable rules and gated CPU Isolation Forest.
+- Added owner-scoped review APIs, a mailbox intelligence panel and additive migration `0009_phase13_insights`. See [the setup guide](docs/PHASE_13_SETUP.md).

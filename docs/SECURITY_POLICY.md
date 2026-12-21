@@ -76,3 +76,7 @@ Complex parsing is confined to a network-denied non-root Linux helper with a rea
 ## Phase 12 intelligence privacy
 
 Mailbox indicator retention requires explicit test consent. Originals and lookup forms are protected with the existing scoped vault. A purpose-separated keyed digest supports equality joins. Owner audit entries omit values and cursors. Provider credentials are local secrets. Optional feed requests are inbound-only from fixed destinations and carry no message-derived data. Export is owner-local, bounded and redacted. Disable feed credentials and keep stored intelligence internal until licensing and retention decisions permit broader use. See [the Phase 12 data boundary](THREAT_INTELLIGENCE_SPEC.md).
+
+## Phase 13 feature privacy
+
+Campaign and behavioral collection require independent dedicated-test-mailbox consent. Snapshots use keyed feature representations and encrypted scoped storage. Insights are available to the current mailbox owner and generation. Analysts control review status. No raw messages, attachments, secret values or cross-mailbox behavioral data enter the model. The system makes no external requests from Phase 13. [Phase 13 architecture](PHASE_13_ARCHITECTURE.md)

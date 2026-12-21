@@ -11,6 +11,7 @@ from app import attachments as static
 from app.connectors.contract import Acquired, MessageRef, Secret, Unavailable
 from app.connectors.schema import connections
 from app.connectors.store import Mailboxes, utc
+from app.features import Message
 from app.forensics.store import enabled as forensic_enabled
 from app.forensics.store import save as save_forensics
 from app.infrastructure.store import enabled as infrastructure_enabled
@@ -258,7 +259,7 @@ class Processor:
             message = adapter.fetch(secret, reference, self.svc.config.max_mime)
             acquired_at = utc()
             fetch_ms = round((time.perf_counter() - started) * 1000, 2)
-            _, digest, parse_ms, links = self.svc.inspect_message(message)
+            _, digest, parse_ms, links, analysis_input = self.svc.inspect_message(message)
             with self.db.connect() as conn:
                 preference = static.preferences(conn, cid, generation)
             scanned = (
@@ -276,6 +277,7 @@ class Processor:
                 links,
                 scanned,
                 preference["ocr"],
+                analysis_input,
             )
         except Unavailable as error:
             return self.failed(job, error)
@@ -293,6 +295,7 @@ class Processor:
         links: tuple[str, ...],
         scanned: Secret | None,
         ocr: bool,
+        analysis_input: Message,
     ) -> str:
         cid, generation = job["connection"], job["generation"]
         with self.db.begin() as conn:
@@ -365,6 +368,15 @@ class Processor:
 
             capture(conn, self.svc, cid, generation, acquisition, links,
                     scanned if static_ref is not None else None)
+            from app.insights.store import capture as capture_insights
+
+            capture_insights(
+                conn, self.svc, cid, generation, acquisition, message, analysis_input, links,
+                scanned if static_ref and static_ref.get("id") else None,
+                context=dict(
+                    forensics=forensic_ref, infrastructure=geo_ref, attachments=static_ref,
+                ),
+            )
             # Retry and repeated provider hints never create duplicate verdict/alert records.
             if (
                 created

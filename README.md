@@ -12,6 +12,8 @@ Phase 11 adds opt-in isolated static attachment analysis, raster OCR and QR dete
 
 Phase 12 adds opt-in threat indicator capture, versioned historical reassessment and owner-scoped intelligence export. The two optional inbound feed integrations start disabled. See the [intelligence specification](docs/THREAT_INTELLIGENCE_SPEC.md) and [validation report](docs/PHASE_12_REPORT.md).
 
+Phase 13 adds mailbox-local campaign leads and opt-in behavioral profiling. Open **Mailbox intelligence** under a dedicated test mailbox's monitoring controls. See [setup](docs/PHASE_13_SETUP.md) and [validation](docs/PHASE_13_REPORT.md).
+
 ## Project design
 
 Read [permanent agent instructions](AGENTS.md), [project context](docs/PROJECT_CONTEXT.md), [requirements](docs/REQUIREMENTS.md), [architecture](docs/ARCHITECTURE.md), [technology assessment](docs/TECHNOLOGY_ASSESSMENT.md), and [roadmap](docs/ROADMAP.md). The `docs/` directory specifies security, data, APIs, connectors, ML research, evidence handling, and acceptance criteria.

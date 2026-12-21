@@ -161,6 +161,14 @@ def run(svc: Mailboxes, settings: Settings, token: str) -> None:
         for _ in range(4):
             if not reconcile(svc, time.time()):
                 break
+        try:
+            from app.insights.store import refresh as refresh_insight
+
+            for _ in range(2):
+                if not refresh_insight(svc, time.time()):
+                    break
+        except Exception:
+            LOGGER.warning("insight_dispatch_unavailable")
         for name, config in sources(settings).items():
             try:
                 refresh(svc, name, config)

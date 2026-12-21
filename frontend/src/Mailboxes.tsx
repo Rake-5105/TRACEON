@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import Insights from "./Insights";
 import Monitoring from "./Monitoring";
 import Attachments, { type AttachmentRef } from "./Attachments";
 import Infrastructure, { type InfrastructureRef } from "./Infrastructure";
@@ -306,8 +307,11 @@ export default function Mailboxes() {
               })}>Disconnect</button>
           </div>
           {expanded === connection.id && (status?.status ?? connection.status) === "connected" &&
-            <Monitoring id={connection.id} csrf={session.csrf}
-              research={!!session.research} request={mailbox} />}
+            <>
+              <Monitoring id={connection.id} csrf={session.csrf}
+                research={!!session.research} request={mailbox} />
+              <Insights id={connection.id} csrf={session.csrf} request={mailbox} />
+            </>}
         </div>;
       })}
       {current && messages && (messages.length === 0 ? <p role="status">Inbox preview is empty.</p> :

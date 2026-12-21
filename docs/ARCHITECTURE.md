@@ -147,3 +147,7 @@ The mailbox worker submits a bounded copy of already acquired test MIME after co
 ## Phase 12 threat intelligence
 
 Explicitly authorized acquisitions write encrypted indicator sightings with indexed equality keys. The Windows monitor schedules durable intelligence leases on the existing Redis/Celery queue. Fixed, inbound-only feed adapters fetch independently of acquisition. PostgreSQL is the source of truth for current findings, expiry, reassessment cursors and append-only assessment revisions. Owner-scoped API queries join sightings to acquisitions and mailboxes. See [Phase 12 contracts](THREAT_INTELLIGENCE_SPEC.md).
+
+## Phase 13 mailbox intelligence
+
+Opt-in acquisition snapshots and retained Phase 12 sightings feed bounded mailbox-local NetworkX and DBSCAN lead projections. A separate opt-in enables chronological rules and Isolation Forest when observations support a baseline. The existing leased worker updates the projections. The dashboard uses owner-scoped APIs for evidence, profiling and analyst review. See [Phase 13 architecture](PHASE_13_ARCHITECTURE.md).

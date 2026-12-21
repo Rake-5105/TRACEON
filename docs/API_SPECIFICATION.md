@@ -140,3 +140,7 @@ All paths below are relative to `/api/v1/mailboxes/intelligence`. They use the e
 | POST `/export` | Download bounded owner-local assertions as `json` or `csv`. Supports optional `kind`, `after`, and `limit`. URL exports carry only defanged hosts. |
 
 Use returned `next_after` for pagination. CSV returns the cursor in `X-Next-After`. Manual mailbox acquisition accepts an optional `intelligence` boolean, default false. Exports omit sightings, mailbox IDs, paths, queries, provider feed rows and credentials. See [policy and limits](THREAT_INTELLIGENCE_SPEC.md).
+
+## Phase 13 mailbox intelligence API
+
+Owner-scoped routes under `/api/v1/mailboxes/insights/{mailbox_id}` provide consent, profile status, rebuild, historical indexing, bounded campaign graph and timeline, exact indicator search, behavioral anomalies and analyst review. Existing CSRF and same-origin controls apply to writes. See the [Phase 13 endpoint contract](PHASE_13_API_DOCUMENTATION.md).

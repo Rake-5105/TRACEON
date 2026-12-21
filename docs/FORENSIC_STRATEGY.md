@@ -28,6 +28,8 @@ Normalize indicators; retain source, feed/version, retrieved/observed time, conf
 
 ## Campaign correlation
 
+Phase 13 implements mailbox-local qualified graph edges, capped similarity candidate generation, DBSCAN lead grouping and a separate opt-in behavioral profile. The dashboard displays graph-derived relationships beside existing evidence types. See [Phase 13 correlation policy](PHASE_13_ARCHITECTURE.md).
+
 Represent emails and observables as typed graph nodes. Edges include exact hash, normalized URL/domain, sender, relay IP, thread, time window and similarity score with algorithm/version and explanation. Common providers/CDNs/public resolvers receive low or zero correlation weight; require multiple independent signals for campaign grouping. DBSCAN/cosine/SimHash are exploratory. Analysts can confirm/reject edges; their labels are governed feedback, not automatic ground truth. Report “related investigative leads,” never attacker identity.
 
 ## Phase 09 implemented policy

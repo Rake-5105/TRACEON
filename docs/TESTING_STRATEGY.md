@@ -28,3 +28,7 @@ Before a phase is marked complete, enumerate acceptance criteria, linked evidenc
 ## Phase 12 regression coverage
 
 Use local provider-shaped CSV and JSON fixtures and simulated HTTP failures, with both real integrations disabled. Test exact normalization, expiry, cache preservation, owner isolation, authenticated hunt/export, historical structured indexing and idempotent rollback. PostgreSQL and Redis/Linux Celery integration runs in generated schemas and queues. Use the existing Phase 10 MMDB and Phase 11 scanner fixtures for full acquisition regressions. See [Phase 12 results](PHASE_12_REPORT.md).
+
+## Phase 13 regression coverage
+
+Validate exact malicious URL/hash leads, template corroboration, shared infrastructure suppression, model cold start, Isolation Forest, historical source boundaries, owner review and retry behavior. Real PostgreSQL and Celery integration uses a disposable schema and an inert mail fixture. Browser review and real mailbox measurements are separate from API and frontend build results. See [Phase 13 test results](PHASE_13_TEST_RESULTS.md).

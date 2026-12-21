@@ -44,3 +44,7 @@ Threats include malformed parser input, archive traversal and expansion, active 
 ## Phase 12 threat intelligence
 
 Untrusted feed rows can poison results, exhaust memory or inject oversized or misleading values. Fixed destination, bounded non-redirecting fetch, typed field validation, explicit expiry and source-preserving assessments limit those effects. Source conflicts are visible. A provider outage leaves previous observations and local analysis intact. Owner filters derive from authenticated acquisition joins. Redacted exports omit mail identities and feed rows. Reassessment carries only internal lease IDs through the broker. Feed compromise can still produce false advisories. Equality keys conceal plaintext from a database-only reader but reveal repeat occurrences.
+
+## Phase 13 risk boundaries
+
+Unverified sender/thread claims, shared infrastructure and repetitive templates can mislead correlation. Admission requires current corroboration, and graph construction, candidate generation and model evaluation are bounded. Scoped encrypted profiles and review logs avoid exposing communication patterns across owners or account generations. High volume, delayed collection and deliberately poisoned history can still influence an advisory profile. Treat findings as investigation leads and retain analyst review.

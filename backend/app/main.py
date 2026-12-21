@@ -19,6 +19,7 @@ from app.connectors.routes import router as mailbox_router
 from app.core.config import Settings, get_settings
 from app.core.logging_config import configure_logging, correlation_id_var
 from app.db.connections import create_database_engine, create_redis_client
+from app.insights.routes import router as insights_router
 from app.intelligence.routes import router as intelligence_router
 from app.monitoring.routes import notifications, streams
 
@@ -117,6 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(router)
     app.include_router(mailbox_router)
     app.include_router(intelligence_router)
+    app.include_router(insights_router)
     app.include_router(callbacks)
     app.include_router(streams)
     app.include_router(notifications)

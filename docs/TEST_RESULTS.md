@@ -252,3 +252,9 @@ See the [Phase 11 report](PHASE_11_REPORT.md) for timings, the initial integrati
 - Backend Ruff and strict mypy passed, checking 62 application source files. The final non-integration pytest run had **179 passed, 7 deselected, 0 skipped** in 31.89 s with the restored public GeoIP fixtures.
 - The final integration pytest run had **7 passed, 179 deselected, 0 skipped** in 114.62 s. It used generated PostgreSQL schemas, real Redis/Celery, the acquisition-only worker, pinned public GeoIP fixtures and an isolated real Phase 11 scanner. The Phase 11 → 12 upgrade retained the fixture acquisition and the Celery task persisted its historical intelligence revision.
 - Compose configuration validated. Frontend TypeScript, ESLint and Vite production build passed through the npm wrapper. The test scanner was stopped. Live feeds, live mail, and the private pinned research profile were not exercised. See [Phase 12 acceptance and preliminary failures](PHASE_12_REPORT.md).
+
+## Phase 13 validation
+
+- Ruff and strict mypy passed across 68 application source files. Frontend TypeScript, ESLint, Vite production build and Compose configuration validation passed.
+- **187 non-integration tests passed**, 8 deselected, 0 skipped and 0 failed. **8 integration tests passed**, 187 deselected, 0 skipped and 0 failed. The Phase 12 → 13 migration preserved the fixture acquisition and the existing Linux Celery queue persisted a corroborated campaign lead. The development database was left at Phase 10.
+- Warm synthetic graph and behavioral observations, preliminary failures, and live verification gaps are recorded in [Phase 13 test results](PHASE_13_TEST_RESULTS.md).
