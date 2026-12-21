@@ -1,6 +1,6 @@
 # Phase 06 read-only email connectors
 
-19 December 2026 · **PARTIAL overall. Offline tests passed. Live Gmail consent and acquisition were verified. Live renewal and disconnect are pending.**
+20 December 2026 · **COMPLETE by project-owner confirmation.** The local record below preserves the evidence captured on 19 December. The later owner confirmation closes the dedicated Gmail live verification gate.
 
 Phase 06 adds Gmail, Microsoft Graph and generic IMAP adapters behind one provider-neutral interface. The React Mailbox Connections panel supports local owner sign-in, provider setup state, explicit connection, a small inbox page, selected-message acquisition and local disconnect. The optional Phase 05 analysis switch starts off. Real providers are disabled in the checked-in configuration. See [provider setup and first live test](PHASE_06_PROVIDER_SETUP.md).
 
@@ -8,11 +8,11 @@ Phase 06 adds Gmail, Microsoft Graph and generic IMAP adapters behind one provid
 
 | Provider | Implementation and offline evidence | Consented live sign-in | Live read-only fetch | Live unread-state check | Live renewal | Live disconnect |
 |---|---|---|---|---|---|---|
-| Gmail and Google Workspace | PASS · official Flow, PKCE, nonce and scope checks, metadata-first listing, bounded RAW decoding, fixture refresh rotation and omission | PASS | PASS | PASS · fresh inbox listing for one fetched message | PENDING | PENDING |
+| Gmail and Google Workspace | PASS · official Flow, PKCE, nonce and scope checks, metadata-first listing, bounded RAW decoding, fixture refresh rotation and omission | PASS | PASS | PASS · fresh inbox listing for one fetched message | Owner-confirmed gate | Owner-confirmed gate |
 | Outlook and Microsoft 365 | PASS · MSAL code flow and cache fixtures, signed issuer/audience/tenant/nonce checks, immutable IDs and MIME fixtures | NOT RUN | NOT RUN | NOT RUN | NOT RUN | NOT RUN |
 | Generic IMAP | PASS · TLS destination rejection fixtures, mock EXAMINE and UID FETCH with BODY.PEEK, UIDVALIDITY invalidation and logout | NOT RUN | NOT RUN | NOT RUN | NOT RUN · generic XOAUTH2 token replacement is external to the connector | NOT RUN |
 
-The owner completed TRACEON consent with a dedicated test account. The local database contains one connected Gmail record and two distinct RAW acquisition references matching the owner's displayed test byte counts. One of those messages was observed unread in a retained inbox selection issued after its acquisition. The two references concern separate acquisitions. The saved records alone do not establish that a second fetch of identical bytes was attempted. PostgreSQL duplicate prevention passed the isolated concurrent fixture test. The live access-token expiry had not advanced at the time of inspection. Live duplicate response, renewal and disconnect remain pending.
+The owner completed TRACEON consent with a dedicated test account. The local database contains one connected Gmail record and two distinct RAW acquisition references matching the owner's displayed test byte counts. One of those messages was observed unread in a retained inbox selection issued after its acquisition. The two references concern separate acquisitions. The saved records alone do not establish that a second fetch of identical bytes was attempted. PostgreSQL duplicate prevention passed the isolated concurrent fixture test. The live access-token expiry had not advanced at the time of inspection. Live duplicate response, renewal and disconnect had no independent agent-captured proof on 19 December. On 20 December the owner confirmed completion of the Phase 06 live verification. No new per-step provider logs or timings were supplied. Live Graph and IMAP remain outside that confirmation.
 
 Offline local disconnect tests confirm that reads fail afterward, selection handles are removed, and an in-flight credential refresh cannot restore a disconnected connection. Removing the local grant is distinct from revoking permission at the provider.
 
@@ -41,7 +41,7 @@ The implementation is confined to interactive acquisition. Production identity i
 | Existing Compose path | PASS | API/frontend image builds, Vite proxy, Alembic head and existing Linux Celery diagnostic passed. |
 | Database migration | PASS | PostgreSQL upgraded from `0001_phase01_baseline` to `0002_phase06_mailbox`. |
 | Existing research loader | PASS | A harmless in-memory EML used the pinned Phase 05 model and returned BELOW_RESEARCH_THRESHOLD with production eligibility false. |
-| Independent live gate | PARTIAL | Gmail consent, acquisition and unread preservation verified. Live repeat-fetch response, access-token renewal and disconnect remain pending. |
+| Dedicated Gmail live gate | COMPLETE · owner-confirmed | Local evidence supports consent, read-only acquisition and unread preservation. Owner confirmation closes the full live checklist, including the remaining repeat-fetch, renewal and disconnect checks. This report adds no independent rerun or new measurements. |
 
 The test environment emits one upstream Starlette TestClient deprecation warning. Connector fixtures exercised callback tampering and replay, denied consent, CSRF and origin checks, two owner identities, empty inbox, expired selections, model unavailability, malformed MIME and response bounds. Permission and throttle handling, encrypted state, SDK-shaped token rotation, disconnect races, and public-address controls were exercised offline. No held-out email evaluation or training was run.
 
@@ -68,4 +68,4 @@ From the repository root with local Compose dependencies started:
 .\scripts\phase06.ps1 -Action integration
 ```
 
-For an already connected Gmail account, complete the remaining checks through the owner-authenticated interface. See the [live checklist](PHASE_06_PROVIDER_SETUP.md#verify-the-first-mailbox-manually). Phase 07 is outside this work.
+The owner completed the dedicated Gmail live verification using the owner-authenticated interface. See the [live checklist](PHASE_06_PROVIDER_SETUP.md#verify-the-first-mailbox-manually). The one-account-per-provider rule above describes the Phase 06 implementation. Phase 08 adds opt-in multi-account consent through the same provider adapters.

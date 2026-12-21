@@ -85,3 +85,25 @@ The monitoring resource is `/api/v1/mailboxes/{id}/monitor`. Paths in the table 
 | `POST /api/v1/provider-notifications/graph` | Optional explicitly configured Graph endpoint. Handles the plain-text validation challenge, or validates subscriber, tenant, mailbox and client state before durable hint intake |
 
 Session credentials stay in the HTTP-only cookie and the server-side Vite proxy. The stream carries status and allowlisted events. Numeric database event IDs travel as strings to avoid JavaScript precision loss. Older UI history can be replayed by ID. The disconnect response includes local revocation status and optional remote subscription cleanup outcome.
+
+
+## Phase 08 account management
+
+The same local owner session, Origin and CSRF controls apply. `POST /api/v1/mailboxes/connect` accepts optional `another: true` for fresh OAuth accounts. The legacy provider-wide Connect behavior remains the default for older clients. `POST /api/v1/mailboxes/{id}/reauthorize` requires `test_account: true` and accepts a configured profile for IMAP. OAuth completion consumes a one-use flow bound to the owner session, expected account and prior connection generation. A different provider identity or a stale generation returns a safe identity-mismatch outcome. `POST /api/v1/mailboxes/{id}/label` accepts a printable label up to 80 characters. The session listing exposes only the owner's mailbox IDs, labels, provider, lifecycle and consent time when available.
+
+`GET /api/v1/mailboxes/overview` accepts an optional scoped `mailbox` ID and either `after` or `before` for bounded pages of 30 committed events. The default reads the newest page. `older` supports backwards paging and `more` indicates additional forward replay. `WS /api/v1/mailboxes/overview/stream` accepts the same optional mailbox and the last received `after` ID. The endpoint validates the owner, Origin, development bearer and session on each delivery. Existing mailbox-specific routes remain available. Event IDs and internal mailbox IDs are opaque client identifiers.
+
+Counts use retained history in the requested scope. Active counts enabled monitors, including reconnecting and throttled accounts. Degraded counts surfaced gaps or degraded state. Pending counts durable work leases and jobs. Analysed, flagged and review-required count unique acquisition and model-version outcomes, including manual analysis. Same-content acquisitions in different mailboxes remain distinct.
+
+## Phase 09 forensic API
+
+All routes are under `/api/v1/mailboxes` and use the existing local development bearer, owner session and mailbox scope. Consent and acquisition requests also require CSRF and the configured browser origin.
+
+| Method and path | Input or output |
+| --- | --- |
+| GET `/{connection}/forensics` | Current generation's `{enabled}` for future test acquisitions. Defaults to false. |
+| POST `/{connection}/forensics` | Set future test acquisition consent using `{enabled, test_account: true}`. |
+| POST `/{connection}/acquire` | Existing inputs plus optional `forensic`, default false. Returns a minimal result reference when available. |
+| GET `/{connection}/forensics/{acquisition}` | Decrypts only the requesting owner's scoped acquisition result. An unavailable or foreign acquisition returns 404. |
+
+An acquisition and its committed activity can carry an optional `forensic` object containing `id` and `status`. On a failed forensic attempt, status `unavailable` may omit the ID. Recipients use the scoped detail endpoint. The report contains `status`, `parser`, `policy`, `advisory_only`, `provenance`, `defects`, `field_indices`, `identity`, `authentication`, `routing`, `findings` and `timing_ms`. `authentication.reported` is separate from `spf`, `dkim`, `dmarc` and `arc` assessments. Forensics and research analysis retain independent authorization. All output is structured text. Raw header display, historical reanalysis and network validation require separate future policy.

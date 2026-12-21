@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Monitoring from "./Monitoring";
+import ForensicAnalysis, { type ForensicRef } from "./ForensicAnalysis";
+import { formatStatus as label } from "./api";
+import MailboxOverview, { type AccountSummary } from "./MailboxOverview";
 
 type Provider = "gmail" | "graph" | "imap";
-type Connection = { id: string; provider: Provider; status: string };
+type Connection = { id: string; provider: Provider; status: string; label?: string | null };
 type Selection = { handle: string; received: string | null; unread: boolean | null };
 type Session = {
   enabled: boolean;
@@ -24,6 +27,7 @@ type Prediction = {
 };
 type Acquisition = {
   duplicate: boolean;
+  forensic?: ForensicRef | null;
   byte_count: number;
   privacy_mode: string;
   analysis: { status: string; prediction?: Prediction };
@@ -38,6 +42,7 @@ const providers: Record<Provider, string> = {
 const statuses: Record<string, string> = {
   "mailbox-connected": "Mailbox connected.",
   "mailbox-already-connected": "This mailbox is already connected. Use List inbox.",
+  "mailbox-identity-mismatch": "Choose the same mailbox when renewing this connection.",
   "mailbox-denied": "Provider consent was denied.",
   "mailbox-expired": "The connection request expired. Start again.",
   "mailbox-login-required": "Sign in locally and start the connection again.",
@@ -53,9 +58,10 @@ const statuses: Record<string, string> = {
   invalid_mime: "The provider returned a message the safe parser could not process.",
   message_too_large: "The message exceeds the local byte limit.",
   mailbox_disconnected: "This mailbox is disconnected.",
-  mailbox_already_connected: "This mailbox is already connected. Use List inbox.",
+  mailbox_already_connected: "This mailbox already has a saved connection. Use its mailbox controls.",
   provider_not_configured: "Configure this provider locally first.",
-  another_monitor_active: "Pause the active mailbox before starting another monitor.",
+  monitor_limit_reached: "The active mailbox limit is reached. Pause one before starting another.",
+  mailbox_selection_required: "Use Reauthorize on the mailbox you want to restore.",
   research_not_enabled: "Enable the pinned research bundle in the protected local settings first.",
 };
 
@@ -93,8 +99,14 @@ export default function Mailboxes() {
   const [profile, setProfile] = useState("");
   const [acknowledged, setAcknowledged] = useState(false);
   const [experimental, setExperimental] = useState(false);
+  const [forensic, setForensic] = useState(false);
   const [inboxLimit, setInboxLimit] = useState(5);
   const [active, setActive] = useState("");
+  const [expanded, setExpanded] = useState("");
+  const [summaries, setSummaries] = useState<Record<string, AccountSummary>>({});
+  const onSummary = useCallback((rows: AccountSummary[]) => setSummaries(previous => ({
+    ...previous, ...Object.fromEntries(rows.map(row => [row.id, row])),
+  })), []);
   const [messages, setMessages] = useState<Selection[]>();
   const [choice, setChoice] = useState("");
   const [result, setResult] = useState<Acquisition>();
@@ -103,6 +115,10 @@ export default function Mailboxes() {
   const [error, setError] = useState("");
 
   const sync = useCallback(async () => setSession(await mailbox<Session>("session")), []);
+  const expire = useCallback(() => {
+    setSession(previous => previous && { ...previous, authenticated: false, connections: [] });
+    setActive(""); setExpanded(""); setSummaries({}); setMessages(undefined); setResult(undefined);
+  }, []);
   useEffect(() => {
     if (window.location.hash.startsWith("#mailbox-")) {
       window.history.replaceState(null, "", window.location.pathname);
@@ -138,12 +154,6 @@ export default function Mailboxes() {
   }
 
   const current = session?.connections?.find(c => c.id === active && c.status === "connected");
-  const oauthConnected = provider !== "imap" && session?.connections?.some(
-    c => c.provider === provider && c.status === "connected",
-  );
-  const needsReconnect = provider !== "imap" && session?.connections?.some(
-    c => c.provider === provider && c.status === "reauthorization_required",
-  );
   const prediction = result?.analysis.prediction;
   return <section className="mailbox-panel" aria-labelledby="mailbox-heading">
     <h2 id="mailbox-heading">Mailbox connections</h2>
@@ -188,21 +198,22 @@ export default function Mailboxes() {
         </select></label>}
         <label><input type="checkbox" checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} />
           I am using a dedicated test mailbox with harmless messages</label>
-        <button type="button" disabled={busy || oauthConnected || !acknowledged || !session.providers[provider] ||
+        <button type="button" disabled={busy || !acknowledged || !session.providers[provider] ||
           (provider === "imap" && !profile)} onClick={() => void run(async () => {
           const connected = await mailbox<{ authorization_url?: string }>("connect",
-            { provider, profile: provider === "imap" ? profile : null, test_account: true }, session.csrf);
+            { provider, profile: provider === "imap" ? profile : null, test_account: true, another: true },
+            session.csrf);
           if (connected.authorization_url) {
             window.location.assign(connected.authorization_url);
           } else {
             await sync();
             setMessage("Mailbox connected.");
           }
-        })}>{oauthConnected ? "Connected" : needsReconnect ? "Reconnect" : "Connect"}</button>
-        {oauthConnected && <span className="muted">Use List inbox for the connected mailbox.</span>}
+        })}>Add mailbox</button>
         <button type="button" disabled={busy} onClick={() => void run(async () => {
           await mailbox("logout", {}, session.csrf);
-          setActive(""); setMessages(undefined); setResult(undefined); setChoice("");
+          setActive(""); setExpanded(""); setSummaries({});
+          setMessages(undefined); setResult(undefined); setChoice("");
           setExperimental(false); setAcknowledged(false);
           await sync();
         })}>Sign out locally</button>
@@ -216,27 +227,79 @@ export default function Mailboxes() {
         <span className="muted">List inbox shows recent messages. Select one to acquire it.</span>
       </div>}
       {!session.connections?.length && <p>No connected mailbox.</p>}
-      {session.connections?.map(connection => <div key={connection.id}>
-        <div className="mailbox-actions">
-        <span>{providers[connection.provider]} · {connection.status.replaceAll("_", " ")}</span>
-        <button type="button" disabled={busy || connection.status !== "connected"}
-          onClick={() => void run(async () => {
-            setActive(connection.id); setResult(undefined); setMessages(undefined); setChoice("");
-            const page = await mailbox<{ messages: Selection[] }>(
-              connection.id + "/inbox", { limit: inboxLimit }, session.csrf);
-            setMessages(page.messages);
-          })}>List inbox</button>
-        <button type="button" disabled={busy || connection.status === "disconnected"}
-          onClick={() => void run(async () => {
-            await mailbox(connection.id + "/disconnect", {}, session.csrf);
-            setActive(""); setMessages(undefined); setResult(undefined); setChoice("");
-            await sync();
-            setMessage("Disconnected locally. Provider grant revocation is a separate step.");
-          })}>Disconnect</button>
-        </div>
-        {connection.status === "connected" && <Monitoring id={connection.id} csrf={session.csrf}
-          research={!!session.research} request={mailbox} />}
-      </div>)}
+      {!!session.connections?.length && <MailboxOverview request={mailbox} onSummary={onSummary} onExpired={expire}
+        accounts={session.connections.map(connection => ({
+          id: connection.id, name: connection.label ||
+            providers[connection.provider] + " " + connection.id.slice(-6),
+        }))} />}
+      {session.connections?.map(connection => {
+        const status = summaries[connection.id];
+        const name = connection.label || providers[connection.provider] + " " + connection.id.slice(-6);
+        return <div key={connection.id} className="monitoring-panel">
+          <h3>{name}</h3>
+          <p>{providers[connection.provider]} · {label(status?.status ?? connection.status)}
+            {" · "}{label(status?.monitor ?? "disabled")}
+            {status?.transport && " · " + label(status.transport)}</p>
+          {status && <p>Last sync {status.last_sync ? new Date(status.last_sync).toLocaleString() : "Unavailable"}
+            {" · "}Heartbeat {status.heartbeat ? new Date(status.heartbeat).toLocaleString() : "Unavailable"}
+            {" · "}Pending {status.pending}
+            {status.queue_age_seconds !== null && " · Oldest queued " + status.queue_age_seconds + " s"}
+            {" · "}{status.experimental ? "Advisory analysis" : "Acquisition only"}</p>}
+          <form className="mailbox-actions" onSubmit={event => {
+            event.preventDefault();
+            const value = new FormData(event.currentTarget).get("label");
+            if (typeof value === "string") void run(async () => {
+              await mailbox(connection.id + "/label", { label: value }, session.csrf);
+              await sync();
+            });
+          }}>
+            <label>Display label <input name="label" maxLength={80} required
+              defaultValue={connection.label ?? ""} /></label>
+            <button disabled={busy} type="submit">Save label</button>
+          </form>
+          <div className="mailbox-actions">
+            {(status?.status ?? connection.status) === "connected" && <>
+              <button type="button" aria-expanded={expanded === connection.id}
+                onClick={() => setExpanded(expanded === connection.id ? "" : connection.id)}>
+                Monitoring controls
+              </button>
+              <button type="button" disabled={busy} onClick={() => void run(async () => {
+                setActive(connection.id); setResult(undefined); setMessages(undefined); setChoice("");
+                setForensic(false);
+                const page = await mailbox<{ messages: Selection[] }>(
+                  connection.id + "/inbox", { limit: inboxLimit }, session.csrf);
+                setMessages(page.messages);
+              })}>List inbox</button>
+            </>}
+            <button type="button" disabled={busy || !session.providers[connection.provider]}
+              onClick={() => void run(async () => {
+                if (!window.confirm("Renew access for the same dedicated test mailbox?")) return;
+                const flow = await mailbox<{ authorization_url?: string }>(
+                  connection.id + "/reauthorize",
+                  { test_account: true, profile: connection.provider === "imap" ? profile || null : null },
+                  session.csrf);
+                if (flow.authorization_url) window.location.assign(flow.authorization_url);
+                else await sync();
+              })}>Reauthorize</button>
+            <button type="button" disabled={busy || (status?.status ?? connection.status) === "disconnected"}
+              onClick={() => void run(async () => {
+                if (!window.confirm("Disconnect " + name + " and stop its monitoring?")) return;
+                const response = await mailbox<{ subscription?: string }>(
+                  connection.id + "/disconnect", {}, session.csrf);
+                if (active === connection.id) {
+                  setActive(""); setMessages(undefined); setResult(undefined); setChoice("");
+                }
+                await sync();
+                setMessage(response.subscription === "subscription_cleanup_unverified"
+                  ? "Disconnected locally. Provider subscription cleanup could not be verified."
+                  : "Disconnected locally.");
+              })}>Disconnect</button>
+          </div>
+          {expanded === connection.id && (status?.status ?? connection.status) === "connected" &&
+            <Monitoring id={connection.id} csrf={session.csrf}
+              research={!!session.research} request={mailbox} />}
+        </div>;
+      })}
       {current && messages && (messages.length === 0 ? <p role="status">Inbox preview is empty.</p> :
         <fieldset disabled={busy}>
           <legend>Select one test message</legend>
@@ -246,13 +309,17 @@ export default function Mailboxes() {
             Message {i + 1} · {item.received ? new Date(item.received).toLocaleString() : "Time unavailable"}
             {" · "}{item.unread === null ? "Read status unavailable" : item.unread ? "Unread" : "Read"}
           </label>)}
+          <label><input type="checkbox" checked={forensic}
+            onChange={event => setForensic(event.target.checked)} />
+            Include header forensics for this message</label>
           <label><input type="checkbox" checked={experimental} disabled={!session.research}
             onChange={e => setExperimental(e.target.checked)} />
             Experimental analysis {session.research ? "(optional)" : "(unavailable)"}</label>
           <button type="button" disabled={!choice} onClick={() => void run(async () => {
             setResult(undefined);
             setResult(await mailbox<Acquisition>(current.id + "/acquire",
-              { handle: choice, experimental }, session.csrf));
+              { handle: choice, experimental, forensic }, session.csrf));
+            setForensic(false);
           })}>Analyse selected test message</button>
         </fieldset>)}
       {result && <div role="status">
@@ -261,6 +328,8 @@ export default function Mailboxes() {
         <p>Acquisition {result.timing_ms.acquisition} ms · Parsing {result.timing_ms.parsing} ms
           {result.timing_ms.inference !== null && <> · Analysis {result.timing_ms.inference} ms</>}</p>
         <p>Research analysis {result.analysis.status}</p>
+        {result.forensic && active && <ForensicAnalysis mailbox={active} request={mailbox}
+          key={result.forensic.id} result={result.forensic} />}
         {prediction && <>
           <strong>{prediction.state.replaceAll("_", " ")} · Experimental</strong>
           <p>Content {formatScore(prediction.content?.score)} · URL maximum {formatScore(prediction.url?.max)}

@@ -7,10 +7,10 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import cast
 
-from sqlalchemy import Connection, delete, func, insert, select, update
+from sqlalchemy import Connection, delete, func, insert, select, text, update
 from sqlalchemy.engine import RowMapping
-from sqlalchemy.exc import IntegrityError
 
+from app.connectors.accounts import profiles
 from app.connectors.contract import Secret, Unavailable
 from app.connectors.private import digest
 from app.connectors.schema import connections
@@ -23,6 +23,9 @@ PENDING = ("pending", "queued", "running")
 MAX_ATTEMPTS = 5
 MAX_PENDING = 4000
 WORK_LEASE = 90
+ACTIVE_LOCK = -(2**62)
+DISPATCH_LOCK = ACTIVE_LOCK + 1
+EVENT_LOCK = ACTIVE_LOCK + 2
 SYNC_LEASE = 60
 RESEARCH_VERSION = "weak-v1"
 VERDICTS = {"RESEARCH_FLAG", "BELOW_RESEARCH_THRESHOLD", "REVIEW_REQUIRED", "INSUFFICIENT_EVIDENCE"}
@@ -37,7 +40,14 @@ def stamp(value: float | None) -> str | None:
     return datetime.fromtimestamp(value, UTC).isoformat() if value is not None else None
 
 
+def serialize(conn: Connection, key: int) -> None:
+    if conn.dialect.name == "postgresql":
+        conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": key})
+
+
 def event(conn: Connection, cid: str, kind: str, state: str, **detail: object) -> None:
+    # A global replay ID must be allocated in commit order across mailboxes.
+    serialize(conn, EVENT_LOCK)
     conn.execute(
         insert(events).values(
             connection=cid,
@@ -58,9 +68,6 @@ def stop_connection(conn: Connection, cid: str, state: str) -> None:
             state=state,
             sync_token=None,
             sync_until=0,
-            experimental=False,
-            cursor=None,
-            continuation=None,
         )
     ).rowcount
     if changed:
@@ -71,6 +78,65 @@ def stop_connection(conn: Connection, cid: str, state: str) -> None:
             .values(state="cancelled", error=state, lease=None, leased_until=0)
         )
         event(conn, cid, "monitor", state)
+
+
+def reauthorize_monitor(
+    conn: Connection,
+    svc: Mailboxes,
+    owner: str,
+    cid: str,
+    generation: int,
+) -> None:
+    prior = monitor_row(conn, cid, lock=True)
+    if prior is None:
+        return
+    old_binding = svc.binding(owner, cid, prior["generation"])
+    new_binding = svc.binding(owner, cid, generation)
+    protected: Secret = {}
+    for field in ("cursor", "continuation"):
+        if prior[field] is not None:
+            raw = svc.vault.open(field, old_binding, prior[field])
+            protected[field] = svc.vault.seal(field, new_binding, raw)
+    if prior["baseline"] is not None and prior["cursor"] is None:
+        # Pre-Phase-08 disconnects could clear the checkpoint while leaving old dates.
+        protected.update(
+            baseline=None, last_sync=None, continuation=None, gap="previous_checkpoint_unavailable"
+        )
+    elif prior["error"] == "recovery_limit_reached":
+        protected["continuation"] = None
+    conn.execute(
+        update(monitors)
+        .where(monitors.c.connection == cid)
+        .values(
+            **protected,
+            generation=generation,
+            enabled=False,
+            state="paused",
+            sync_token=None,
+            sync_until=0,
+            heartbeat=None,
+            next_sync=time.time(),
+            failures=0,
+            error=None,
+        )
+    )
+    conn.execute(
+        update(jobs)
+        .where(
+            jobs.c.connection == cid,
+            jobs.c.generation == prior["generation"],
+            jobs.c.state.in_((*PENDING, "cancelled")),
+        )
+        .values(
+            generation=generation,
+            state="pending",
+            lease=None,
+            leased_until=0,
+            available_at=time.time(),
+            error=None,
+        )
+    )
+    conn.execute(delete(subscriptions).where(subscriptions.c.connection == cid))
 
 
 def work_scope(conn: Connection, cid: str, generation: int) -> RowMapping:
@@ -108,92 +174,91 @@ class Monitoring:
         self.polling = polling
 
     def control(self, owner: Owner, cid: str, action: str, experimental: bool = False) -> None:
-        try:
-            with self.db.begin() as conn:
-                self.svc.alive(conn, owner)
-                mailbox = self.svc.connection(conn, owner, cid, locked=True)
-                self.svc.check(mailbox)
-                state = monitor_row(conn, cid, lock=True)
-                now = time.time()
-                if action == "start":
-                    if state and state["generation"] == mailbox["generation"]:
-                        raise Unavailable("monitor_already_started", 409)
-                    if experimental and not self.svc.config.research_enabled:
-                        raise Unavailable("research_not_enabled", 409)
-                    values = dict(
-                        generation=mailbox["generation"],
-                        enabled=True,
-                        experimental=experimental,
-                        state="initialising",
-                        transport=TRANSPORT[mailbox["provider"]],
-                        next_sync=now,
-                        cursor=None,
-                        continuation=None,
-                        baseline=None,
-                        last_sync=None,
-                        heartbeat=None,
-                        gap=None,
-                        error=None,
-                        failures=0,
+        with self.db.begin() as conn:
+            self.svc.alive(conn, owner)
+            if action in ("start", "resume"):
+                serialize(conn, ACTIVE_LOCK)
+            mailbox = self.svc.connection(conn, owner, cid, locked=True)
+            self.svc.check(mailbox)
+            state = monitor_row(conn, cid, lock=True)
+            now = time.time()
+            if action == "start":
+                if state and state["generation"] == mailbox["generation"]:
+                    raise Unavailable("monitor_already_started", 409)
+                if experimental and not self.svc.config.research_enabled:
+                    raise Unavailable("research_not_enabled", 409)
+                self.check_cap(conn)
+                values = dict(
+                    generation=mailbox["generation"],
+                    enabled=True,
+                    experimental=experimental,
+                    state="initialising",
+                    transport=TRANSPORT[mailbox["provider"]],
+                    next_sync=now,
+                    cursor=None,
+                    continuation=None,
+                    baseline=None,
+                    last_sync=None,
+                    heartbeat=None,
+                    gap="previous_checkpoint_unavailable" if state else None,
+                    error=None,
+                    failures=0,
+                    sync_token=None,
+                    sync_until=0,
+                )
+                if state is None:
+                    conn.execute(insert(monitors).values(connection=cid, **values))
+                else:
+                    conn.execute(
+                        update(monitors).where(monitors.c.connection == cid).values(**values)
+                    )
+                event(conn, cid, "monitor", "initialising")
+                return
+            if state is None or state["generation"] != mailbox["generation"]:
+                raise Unavailable("monitor_not_started", 409)
+            if action == "pause":
+                if state["state"] == "paused":
+                    return
+                conn.execute(
+                    update(monitors)
+                    .where(monitors.c.connection == cid)
+                    .values(
+                        enabled=False,
+                        state="paused",
                         sync_token=None,
                         sync_until=0,
                     )
-                    if state is None:
-                        conn.execute(insert(monitors).values(connection=cid, **values))
-                    else:
-                        conn.execute(
-                            update(monitors).where(monitors.c.connection == cid).values(**values)
-                        )
-                    event(conn, cid, "monitor", "initialising")
-                else:
-                    if state is None or state["generation"] != mailbox["generation"]:
-                        raise Unavailable("monitor_not_started", 409)
-                    if action == "pause":
-                        if state["state"] == "paused":
-                            return
-                        conn.execute(
-                            update(monitors)
-                            .where(monitors.c.connection == cid)
-                            .values(
-                                enabled=False,
-                                state="paused",
-                                sync_token=None,
-                                sync_until=0,
-                            )
-                        )
-                        conn.execute(
-                            update(jobs)
-                            .where(
-                                jobs.c.connection == cid,
-                                jobs.c.state.in_(("queued", "running")),
-                            )
-                            .values(
-                                state="pending",
-                                available_at=now,
-                                lease=None,
-                                leased_until=0,
-                            )
-                        )
-                        event(conn, cid, "monitor", "paused")
-                    elif action == "resume":
-                        if state["state"] != "paused":
-                            raise Unavailable("monitor_not_paused", 409)
-                        conn.execute(
-                            update(monitors)
-                            .where(monitors.c.connection == cid)
-                            .values(
-                                enabled=True,
-                                state="reconnecting",
-                                next_sync=now,
-                            )
-                        )
-                        event(conn, cid, "monitor", "reconnecting")
-        except IntegrityError as exc:
-            if "uq_mailbox_monitor_active" in str(exc.orig) or (
-                self.db.dialect.name == "sqlite" and "mailbox_monitor.slot" in str(exc.orig)
-            ):
-                raise Unavailable("another_monitor_active", 409) from None
-            raise
+                )
+                conn.execute(
+                    update(jobs)
+                    .where(
+                        jobs.c.connection == cid,
+                        jobs.c.state.in_(("queued", "running")),
+                    )
+                    .values(state="pending", available_at=now, lease=None, leased_until=0)
+                )
+                event(conn, cid, "monitor", "paused")
+            elif action == "resume":
+                if state["state"] != "paused":
+                    raise Unavailable("monitor_not_paused", 409)
+                self.check_cap(conn)
+                conn.execute(
+                    update(monitors)
+                    .where(monitors.c.connection == cid)
+                    .values(
+                        enabled=True,
+                        state="reconnecting",
+                        next_sync=now,
+                    )
+                )
+                event(conn, cid, "monitor", "reconnecting")
+
+    def check_cap(self, conn: Connection) -> None:
+        count = conn.execute(
+            select(func.count()).select_from(monitors).where(monitors.c.enabled)
+        ).scalar_one()
+        if count >= self.svc.config.max_active_monitors:
+            raise Unavailable("monitor_limit_reached", 409)
 
     def view(self, owner: Owner, cid: str, after: int | None = None) -> Secret:
         with self.db.connect() as conn:
@@ -205,7 +270,7 @@ class Monitoring:
                 and (row["generation"] != mailbox["generation"])
             ):
                 row = None
-            predicate = events.c.connection == cid
+            predicate = (events.c.connection == cid) & (events.c.kind != "account")
             if after is None:
                 query = select(events).where(predicate).order_by(events.c.id.desc()).limit(20)
             else:
@@ -293,6 +358,7 @@ class Monitoring:
                 .where(
                     events.c.connection == cid,
                     events.c.id > after,
+                    events.c.kind != "account",
                 )
                 .limit(1)
             ).scalar_one_or_none()
@@ -315,6 +381,11 @@ class Monitoring:
                         monitors.c.sync_until <= now,
                         connections.c.status == "connected",
                         connections.c.generation == monitors.c.generation,
+                    )
+                    .order_by(
+                        monitors.c.next_sync,
+                        monitors.c.heartbeat.nulls_first(),
+                        monitors.c.connection,
                     )
                     .limit(1)
                     .with_for_update(of=monitors, skip_locked=True)
@@ -493,35 +564,32 @@ class Monitoring:
     def dispatch(self, publish: Callable[[str, str], None]) -> bool:
         now = time.time()
         with self.db.begin() as conn:
-            active = conn.execute(
-                select(monitors.c.connection, monitors.c.generation)
-                .where(
-                    monitors.c.enabled,
-                )
-                .with_for_update(skip_locked=True)
-            ).first()
-            if active is None:
+            serialize(conn, DISPATCH_LOCK)
+            active = select(monitors.c.connection).where(monitors.c.enabled)
+            active_count = conn.execute(
+                select(func.count()).select_from(active.subquery())
+            ).scalar_one()
+            if not active_count:
                 return False
             in_flight = conn.execute(
-                select(func.count())
-                .select_from(jobs)
+                select(jobs.c.connection, func.count())
                 .where(
-                    jobs.c.connection == active.connection,
-                    jobs.c.generation == active.generation,
+                    jobs.c.connection.in_(active),
                     jobs.c.state.in_(("queued", "running")),
                     jobs.c.leased_until > now,
                 )
-            ).scalar_one()
-            if in_flight >= 4:
+                .group_by(jobs.c.connection)
+            ).all()
+            if sum(int(item[1]) for item in in_flight) >= 4:
                 return False
+            limit = 1 if active_count > 1 else 4
+            saturated = [item[0] for item in in_flight if int(item[1]) >= limit]
             row = (
                 conn.execute(
                     select(jobs)
-                    .join(
-                        monitors,
-                        monitors.c.connection == jobs.c.connection,
-                    )
+                    .join(monitors, monitors.c.connection == jobs.c.connection)
                     .join(connections, connections.c.id == jobs.c.connection)
+                    .outerjoin(profiles, profiles.c.connection == jobs.c.connection)
                     .where(
                         monitors.c.enabled,
                         monitors.c.generation == jobs.c.generation,
@@ -531,9 +599,9 @@ class Monitoring:
                         jobs.c.available_at <= now,
                         jobs.c.leased_until <= now,
                         jobs.c.attempts < MAX_ATTEMPTS,
-                        jobs.c.connection == active.connection,
+                        jobs.c.connection.not_in(saturated),
                     )
-                    .order_by(jobs.c.discovered_at, jobs.c.id)
+                    .order_by(profiles.c.dispatch_at.nulls_first(), jobs.c.discovered_at, jobs.c.id)
                     .limit(1)
                     .with_for_update(of=jobs, skip_locked=True)
                 )
@@ -552,6 +620,11 @@ class Monitoring:
                     lease=lease,
                     leased_until=now + WORK_LEASE,
                 )
+            )
+            conn.execute(
+                update(profiles)
+                .where(profiles.c.connection == row["connection"])
+                .values(dispatch_at=now)
             )
         try:
             publish(jid, lease)

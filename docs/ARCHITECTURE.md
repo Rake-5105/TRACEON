@@ -124,3 +124,14 @@ sequenceDiagram
 ```
 
 Phase 07 retains raw bytes only during acquisition and analysis. See [coverage, transport selection and local operations](PHASE_07_MONITORING_SETUP.md).
+
+
+## Implemented Phase 08 multi-account scheduling
+
+The monitor shares two due-time discovery lanes across authorized Inbox connections. PostgreSQL leases and generation checks fence each connection independently. The outbox dispatcher rotates admission across mailboxes under a short database lock, with per-account and global backpressure. A shared Linux Celery pool reuses the existing acquisition and advisory pipeline. Optional IMAP IDLE and provider notifications wake reconciliation without becoming the source of truth.
+
+Account controls derive scope from the local owner session and the verified provider identity. The React activity view subscribes to the same durable PostgreSQL event log, with commit-ordered IDs for unfiltered replay and an authorized mailbox filter for targeted replay. The Phase 08 live demonstration and scoped fixture measurements are documented separately.
+
+## Phase 09 header forensics
+
+Manual acquisition and the leased, provider-neutral worker pass the same acquired bytes to the shared analyzer when consent permits it. The module computes byte provenance and emits advisory identity, authentication and relay observations beside the existing Phase 05 result. Its transaction adds an encrypted structured result and a minimal reference to existing committed activity. A forensic failure leaves the acquisition available for its usual completion. Frontend details load through the authenticated mailbox API. No message-derived external enrichment is enabled. The [implemented forensic policy](FORENSIC_STRATEGY.md) defines the trust model and the Phase 10 IP indicator contract.

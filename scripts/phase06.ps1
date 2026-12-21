@@ -53,7 +53,9 @@ try {
     $env:UV_CACHE_DIR = Join-Path $root '.uv-cache'
     $env:PYTHONDONTWRITEBYTECODE = '1'
     if ($Action -eq 'install') {
-        uv sync --project phase06 --locked --python 3.12 --no-build
+        # dkimpy's test-only sdist needs a short wheel build path on Windows.
+        $env:UV_CACHE_DIR = Join-Path ([IO.Path]::GetTempPath()) 'traceon-uv'
+        uv sync --project phase06 --locked --python 3.12
     } elseif ($Action -eq 'health') {
         & $python -B -c 'import httpx; from app.core.config import get_settings; headers={"Authorization":"Bearer "+get_settings().dev_api_token.get_secret_value()}; r=httpx.get("http://127.0.0.1:8001/api/v1/health/ready",headers=headers,timeout=8); print(r.text); r.raise_for_status()'
     } elseif ($Action -eq 'frontend') {

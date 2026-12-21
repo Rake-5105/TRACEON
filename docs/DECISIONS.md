@@ -87,3 +87,18 @@ These sources support the specific limits summarized in the connector and forens
 - **D-036** Use PostgreSQL leased jobs as the task-publication outbox and PostgreSQL event IDs as the stream replay cursor. Redis carries opaque JSON references. Publish after commit and recover after lease expiry. Acquired bytes and research verdicts are idempotent by the existing version identity.
 - **D-037** Treat provider push and IDLE as wake-up hints. Retain independent polling and visible degraded coverage. Keep Gmail Pub/Sub and Graph HTTPS ingress off unless the owner configures them.
 - **D-038** Keep the verified Phase 05 research loader and its data-only pinned bundles. Run the optional model in a local subprocess with one numerical thread. The default worker image does not include ML dependencies. Readiness for release depends on the existing evaluation and security gates.
+
+
+## Phase 08 multi-account decisions
+
+- D-039. Retain canonical account identity and ownership in the connection record, with a separate row for local labels, verified consent times and scheduling data. Same-account reauthorization leaves the prior checkpoint available for deliberate resume.
+- D-040. Use two discovery lanes, at most five enabled accounts and a two-process default Celery pool. PostgreSQL serializes cap admission and dispatch reservations. Per-mailbox quotas and least-recent dispatch priority bound backlog contention.
+- D-041. Use the same durable events for an owner-scoped, optionally filtered overview. Allocate committed event IDs in transactional order across mailboxes to keep replay safe on reconnect.
+- D-042. Keep Phase 08 core monitoring read-only and production ML eligibility withheld. Optional push/IDLE remains independent of polling. Require two genuine dedicated test mailboxes for the live gate.
+
+## Phase 09 header forensics
+
+- D-043. Subject manual EML and acquired MIME to the same bounded parser. Hash the acquired byte representation and exact top-level header span. Keep raw MIME and headers in memory. Store owner-opted-in structured results encrypted using the existing connector vault. Durable raw-header retention requires an approved retention and access policy.
+- D-044. Require an authenticated receiver context bound to mailbox, acquisition hash, source indices and observation time. Default to untrusted embedded claims. Disable network enrichment. Verify RSA-SHA256 DKIM in offline tests with locked dkimpy 1.1.8 and injected TXT data. Limit independent DMARC to a strict exact-domain subset and ARC to structure.
+- D-045. Keep forensic output advisory and independent of the Phase 05 model. Use the existing committed activity stream with a status and scoped result reference. Carry only eligible, attested public ingress indicators into the Phase 10 contract.
+- D-046. Per the owner, defer Phase 08's simultaneous live mailbox and live experimental ML gates to Phase 18.

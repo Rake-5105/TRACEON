@@ -90,6 +90,7 @@ class PrivateSettings(Strict):
     imap: dict[str, ImapFile] = Field(default_factory=dict)
     max_mime: int = Field(default=1048576, ge=1024, le=1048576)
     research_enabled: bool = False
+    max_active_monitors: int = Field(default=5, ge=2, le=5)
     owner_session_minutes: int = Field(default=120, ge=30, le=240)
 
     @property

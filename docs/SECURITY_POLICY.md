@@ -50,3 +50,18 @@ Use dependency pinning/lockfiles, vulnerability review, secret scanning, least-p
 Monitoring requires explicit opt-in per authorized dedicated test connection. Model use requires a separate research opt-in and a pinned local bundle. Cursor, hint, provider reference and subscription state use authenticated encryption. Celery carries random work and lease IDs. MIME stays transient, external content is never fetched, and the browser receives only scoped status and sanitized observations. The owner session and exact browser Origin are rechecked during live delivery. Paused and disconnected generations cannot store work results from stale leases.
 
 Optional push setup creates no cloud resources or public ingress. Graph's configurable endpoint is for basic notifications, with bounded input and subscription/client-state/tenant/account verification. Public pilot deployment and approved evidence retention remain separate gates.
+
+
+## Phase 08 account isolation
+
+Authorize every account action and event replay through the current owner session. Fresh consent cannot overwrite an existing canonical connection. Targeted reauthorization compares the authenticated provider identity and previous authorization generation. Display labels carry no authority. Remote Gmail watch cleanup is withheld when a known connected record shares the same authenticated account. Local credentials and leases are invalidated independently of remote cleanup. In-flight provider calls can end at their bounded timeout, and stale processing cannot persist an acquisition across the authorization fence.
+
+Provider credentials and opaque cursors are never included in activity feeds or work messages. Owner audit events carry stable local outcome codes. Captured evidence remains transient, and research models remain advisory and production-ineligible.
+
+## Phase 09 forensic data boundary
+
+The test mailbox opt-in allows bounded structured header findings. Each manual acquisition can request forensics separately. Background consent starts disabled for each connection generation. The worker respects the existing session-independent mailbox authorization and fencing checks.
+
+The parser treats embedded authentication and routing as untrusted claims unless an independently authenticated, digest-bound receiving context establishes provenance. The product has no configured real receiver attestation source and makes no message-derived DNS, SMTP or HTTP lookups. The fixture verifier uses local controlled records. A source or rule observation cannot change a mailbox, classify a person or modify an experimental model verdict.
+
+Raw MIME, exact header bytes, message bodies and attachments remain in memory. The worker writes encrypted structured findings and digests; the activity stream carries only a status and reference. Details require an owner session and mailbox authorization. The renderer uses plain text. Durable raw headers, retention duration, disposal and audited export require separate approval.

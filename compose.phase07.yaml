@@ -5,6 +5,16 @@ services:
       context: .
       dockerfile: backend/Dockerfile.monitor
       target: ${PHASE07_WORKER_TARGET:-monitor}
+    command:
+      - celery
+      - -A
+      - app.workers.celery_app:celery_app
+      - worker
+      - -Q
+      - mailbox-monitor
+      - --loglevel=WARNING
+      - --concurrency=${MONITOR_WORKER_CONCURRENCY:-2}
+      - --hostname=mailbox-monitor@%h
     environment:
       APP_ENV: development
       APP_VERSION: ${APP_VERSION:-0.1.0}

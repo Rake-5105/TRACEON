@@ -186,3 +186,44 @@ The repeat-connect and inbox-preview update passed the full integration command 
 | Consented live Gmail, Graph and IMAP monitoring | NOT RUN | Live lifecycle and owner-sent message evidence remain pending. Recorded tests used synthetic provider inputs; no live mailbox was processed. |
 
 The backend runs emitted the existing Starlette TestClient deprecation. The monitoring database changes and all reproduction details are recorded in the [Phase 07 implementation report](PHASE_07_REPORT.md).
+
+
+## Phase 06 status update on 20 December 2026
+
+The project owner confirmed completion of the dedicated Gmail live verification. The earlier aggregate database record supports consent, bounded acquisition and unread-state preservation. The later completion is an owner report, with no additional captured provider logs or quantitative measurements. Graph and IMAP remain fixture-only. See [Phase 06 evidence](PHASE_06_REPORT.md). The Phase 07 standalone monitoring and Phase 08 two-mailbox live gates remain separate.
+
+## Phase 08 validation on 20 December 2026
+
+| Check | Status | Actual evidence |
+|---|---|---|
+| Backend non-integration tests | PASS | 81 passed, 0 failed, 0 skipped, 5 integration tests deselected, with the existing Starlette TestClient warning. |
+| Static checks and frontend build | PASS | Strict mypy checked 40 source files. Ruff, TypeScript, ESLint and Vite build passed. The final Vite build transformed 20 modules. |
+| Dedicated Phase 07 upgrade | PASS | Real PostgreSQL preserved the old checkpoint and acquisition, backfilled connection profiles and rejected a cross-mailbox acquisition reference. Local Alembic head is `0004_phase08_accounts`. |
+| Real Vite and FastAPI proxy | PASS | Loopback HTTP 200 and PostgreSQL/Redis readiness, authenticated two-account summary, HTTP 101 and mailbox-filtered replay. |
+| Preserved research and privacy | PASS | 44 files in five frozen roots matched their pre-change SHA-256 hashes. Private paths remain ignored by Git. |
+| Live two-mailbox demonstration | NOT RUN | One saved Gmail connection and zero enabled monitors observed locally. Two fixture accounts do not constitute a live provider test. |
+
+The [Phase 08 report](PHASE_08_REPORT.md) records the worker experiments, timing scope, known limits and the remaining owner-run gate.
+
+
+### Phase 08 Linux worker and timing evidence
+
+Four integration checks passed in the research-image run, including simultaneous two-mailbox processing, cap contention, throttle isolation, pause/resume and worker restart. The separate Phase 07 pinned-model regression timed out under its original 35-second observation window. It passed on targeted rerun with 85 seconds for the test to observe the same durable outcomes. No changes were made to production worker time limits. The pinned model returned three `BELOW_RESEARCH_THRESHOLD` fixture outcomes. Cold inference measured 20,177.44 ms p50 and 20,963.56 ms p95 across two samples. The warm sample was 19.40 ms.
+
+The two-mailbox acquisition-only workload recorded six distinct acquisitions. Its two simulated retrieval intervals overlapped. Duplicate bytes produced separate mailbox-scoped provenance. The foreground monitor logged startup with zero enabled real accounts and was stopped after verification. Exact stage timings, resource snapshot and instrumentation limits are in the [implementation report](PHASE_08_REPORT.md).
+
+
+After the legacy missing-checkpoint fix, all four focused multi-account tests passed. The standalone Phase 06 OAuth duplicate and reconnect regression passed separately. A final integrity comparison after the pinned-model run matched all 44 frozen files.
+
+## Phase 09 validation · 21 December 2026
+
+| Check | Outcome |
+| --- | --- |
+| Backend, excluding integration | 109 passed, 5 deselected. Includes 28 forensic cases. |
+| PostgreSQL, Redis and Linux fixture suites with pinned research regression | 5 passed, 109 deselected. The two-mailbox fixture acquired six messages, saving three encrypted forensic results for the opted-in mailbox and zero for the opted-out mailbox. |
+| Upgrade and local schema | Isolated Phase 07 → 08 → 09 migration preserved the prior cursor and acquisition. Local development upgraded to `0005_phase09_forensics`. |
+| Frontend | TypeScript, lint, production build and authenticated Chrome smoke with temporary Vite and Uvicorn servers passed. |
+| Harmless EML and integrity | PowerShell CLI parsed its fixture. All 44 protected hashes matched the start of the phase. |
+| Live provider forensic evidence and current DNS | No run. Phase 08 two-mailbox and live experimental ML verification move to Phase 18. |
+
+The signed replay measured 50 warm samples and the provider fixture measured three added analyzer samples. Exact latencies, limitations, service commands and acceptance statuses are in the [Phase 09 report](PHASE_09_REPORT.md). Overall acceptance is PARTIAL pending approved durable raw-header retention and broader protocol verification.

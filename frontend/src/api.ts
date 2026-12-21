@@ -1,3 +1,5 @@
+export const formatStatus = (value: string) => value.toLowerCase().replaceAll("_", " ");
+
 export interface VersionResponse {
   project: string;
   version: string;

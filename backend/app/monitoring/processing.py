@@ -10,6 +10,8 @@ from sqlalchemy.engine import RowMapping
 from app.connectors.contract import Acquired, MessageRef, Secret, Unavailable
 from app.connectors.schema import connections
 from app.connectors.store import Mailboxes, utc
+from app.forensics.store import enabled as forensic_enabled
+from app.forensics.store import save as save_forensics
 from app.monitoring.schema import jobs, results
 from app.monitoring.service import (
     ADVISORIES,
@@ -304,8 +306,20 @@ class Processor:
                     error=verdict if verdict not in VERDICTS else None,
                 )
             )
+            forensic_ref: Secret | None = None
+            forensic_created = False
+            if forensic_enabled(conn, cid, generation):
+                forensic_ref, forensic_created = save_forensics(
+                    conn, self.svc, cid, acquisition, message, acquired_at
+                )
             # Retry and repeated provider hints never create duplicate verdict/alert records.
-            if created or new_result or state["experimental"] and verdict not in VERDICTS:
+            if (
+                created
+                or new_result
+                or forensic_created
+                or state["experimental"]
+                and verdict not in VERDICTS
+            ):
                 event(
                     conn,
                     cid,
@@ -314,6 +328,7 @@ class Processor:
                     advisory_only=True,
                     version=RESEARCH_VERSION if verdict in VERDICTS else None,
                     observations=summary,
+                    **({"forensic": forensic_ref} if forensic_ref else {}),
                     provider_time=message.received,
                     discovered_at=job["discovered_at"],
                     retrieved_at=acquired_at,

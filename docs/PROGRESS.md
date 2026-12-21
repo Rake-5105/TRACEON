@@ -4,13 +4,17 @@ Updated on 2026-12-19 (Asia/Calcutta)
 
 ## Current phase
 
+**Phase 09 implemented on 21 December 2026.** Header forensics works with local EML and explicitly opted-in test acquisitions. Durable raw-header retention, live provenance and the broader independent protocol checks remain open. See the [Phase 09 report](PHASE_09_REPORT.md).
+
+**Phase 08 implemented on 20 December 2026. The two-real-mailbox acceptance gate is pending.** The PostgreSQL migration and real Linux concurrency fixture passed. See the [Phase 08 report](PHASE_08_REPORT.md) and [two-mailbox setup](PHASE_08_MULTI_ACCOUNT_SETUP.md). The owner demonstrated one real Gmail inbox with two acquired, zero pending and zero failed in acquisition-only mode. The full two-real-mailbox lifecycle and live experimental ML are deferred to Phase 18 by owner decision. The prior Phase 07 live status remains in its original report.
+
 **Phase 07 local implementation complete. Live acceptance pending.** The background monitor, leased processing, advisory worker and committed event replay are implemented. See [results and limitations](PHASE_07_REPORT.md) and [start, stop and live validation](PHASE_07_MONITORING_SETUP.md).
 
 ## Phase 06 checkpoint
 
-**Phase 06 PARTIAL. Gmail live consent, acquisition and unread preservation were verified.** The local login now defaults to two hours and displays its expiry. Saved provider credentials are separate from the local session. The live Gmail duplicate response, token renewal and disconnect are pending. Graph and IMAP passed fixture tests. See [implementation report](PHASE_06_REPORT.md) and [local setup](PHASE_06_PROVIDER_SETUP.md).
+**Phase 06 COMPLETE by owner confirmation on 20 December 2026.** Gmail live consent, acquisition and unread preservation also have local evidence. The local login now defaults to two hours and displays its expiry. Saved provider credentials are separate from the local session. The owner closed the dedicated Gmail live gate. Steps beyond the earlier consent, acquisition and unread observation have owner-confirmed status and no new agent-captured logs. Graph and IMAP passed fixture tests. See [implementation report](PHASE_06_REPORT.md) and [local setup](PHASE_06_PROVIDER_SETUP.md).
 
-The mailbox controls prevent repeat Gmail and Graph consent while the provider is connected. The test inbox preview offers five or ten messages.
+Phase 06 prevented repeat consent for a connected Gmail or Graph provider. Phase 08 adds a deliberate Add mailbox action and prevents duplicates by verified account identity. The manual test inbox preview offers five or ten messages.
 
 ## Phase 04.5C and 05 checkpoint
 
@@ -106,4 +110,4 @@ The native PostgreSQL service on port 5432 was not modified. Docker Desktop was 
 
 The Starlette TestClient deprecation remains a maintenance item. The license metadata review and npm audit have limited scope. A separate Python vulnerability audit and distribution notice review remain open before distribution. The initial migration contains no domain tables. Production identity and authorization, multi-account monitoring and complete provider validation remain open. Phase 07 implements the initial local outbox, cursor recovery and WebSocket path.
 
-**Stop before Phase 08.** The Gmail live lifecycle and Phase 07 provider demonstration still require owner participation. Preserve all held-out evaluation records and existing model artifacts.
+**Stop before Phase 10.** Phase 18 must record independent evidence for the deferred Phase 08 live two-mailbox lifecycle and live experimental ML gates. Preserve all held-out evaluation records and existing model artifacts.

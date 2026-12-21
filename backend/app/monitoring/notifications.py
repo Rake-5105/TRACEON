@@ -7,6 +7,7 @@ import logging
 import re
 import secrets
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -162,17 +163,16 @@ class PubSub:
         return valid_token(self.credential.token)
 
 
-def gmail_notifications(
+def gmail_enroll(
     svc: Mailboxes,
     cid: str,
     generation: int,
     adapter: Gmail,
     token: str,
-    pubsub: PubSub,
-) -> None:
+) -> str:
     config = svc.config.gmail_notifications
     if config is None:
-        return
+        raise Unavailable("notifications_unavailable", 503)
     now = time.time()
     with svc.db.begin() as conn:
         work_scope(conn, cid, generation)
@@ -226,45 +226,75 @@ def gmail_notifications(
                 f"{cid}:{generation}",
                 stored["payload"],
             )["email"]
+    return str(expected)
+
+
+def gmail_pull(
+    svc: Mailboxes,
+    recipients: dict[str, list[tuple[str, int]]],
+    pubsub: PubSub,
+) -> None:
+    config = svc.config.gmail_notifications
+    if config is None or not recipients:
+        return
     url = f"{PUBSUB}/{config.subscription}"
     access = pubsub.token()
     data = request_json("POST", url + ":pull", access, {"maxMessages": 10})
     acknowledgements = []
-    with svc.db.begin() as conn:
-        work_scope(conn, cid, generation)
-        running(conn, cid, generation)
-        for item in provider_list(data.get("receivedMessages", []), 10):
-            message = item.get("message")
-            ack = item.get("ackId")
-            if (
-                not isinstance(message, dict)
-                or not isinstance(ack, str)
-                or not 1 <= len(ack) <= 4096
-            ):
+    for item in provider_list(data.get("receivedMessages", []), 10):
+        message, ack = item.get("message"), item.get("ackId")
+        if not isinstance(message, dict) or not isinstance(ack, str) or not 1 <= len(ack) <= 4096:
+            continue
+        try:
+            raw, key = message.get("data"), message.get("messageId")
+            if not isinstance(raw, str) or len(raw) > 4096 or not isinstance(key, str):
                 continue
+            if not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", key):
+                continue
+            hint = json.loads(base64.b64decode(raw, validate=True))
+            email = hint.get("emailAddress") if isinstance(hint, dict) else None
+            if not isinstance(email, str):
+                continue
+            observed = history_id(str(hint.get("historyId")))
+        except (Unavailable, TypeError, ValueError, RecursionError):
+            continue
+        committed = False
+        for cid, generation in recipients.get(digest(email.casefold()), ()):
             try:
-                raw = message.get("data")
-                if not isinstance(raw, str) or len(raw) > 4096:
-                    continue
-                hint = json.loads(base64.b64decode(raw, validate=True))
-                if not isinstance(hint, dict) or not isinstance(hint.get("emailAddress"), str):
-                    continue
-                if not hmac.compare_digest(digest(hint["emailAddress"].casefold()), expected):
-                    continue
-                key = message.get("messageId")
-                if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,128}", key):
-                    continue
-                observed = history_id(str(hint.get("historyId")))
-            except (Unavailable, TypeError, ValueError, RecursionError):
+                with svc.db.begin() as conn:
+                    work_scope(conn, cid, generation)
+                    record_hint(svc, conn, cid, generation, f"pubsub:{key}", {"history": observed})
+                committed = True
+            except Unavailable:
                 continue
-            record_hint(svc, conn, cid, generation, f"pubsub:{key}", {"history": observed})
+        if committed:
             acknowledgements.append(ack)
-        conn.execute(
-            update(monitors).where(monitors.c.connection == cid).values(transport="gmail_pubsub")
-        )
+    for account in recipients.values():
+        for cid, generation in account:
+            with svc.db.begin() as conn:
+                conn.execute(
+                    update(monitors)
+                    .where(
+                        monitors.c.connection == cid,
+                        monitors.c.generation == generation,
+                        monitors.c.enabled,
+                    )
+                    .values(transport="gmail_pubsub")
+                )
     if acknowledgements:
-        # This is downstream of the database commit, including on delivery replay.
         request_json("POST", url + ":acknowledge", access, {"ackIds": acknowledgements})
+
+
+def gmail_notifications(
+    svc: Mailboxes,
+    cid: str,
+    generation: int,
+    adapter: Gmail,
+    token: str,
+    pubsub: PubSub,
+) -> None:
+    mailbox = gmail_enroll(svc, cid, generation, adapter, token)
+    gmail_pull(svc, {mailbox: [(cid, generation)]}, pubsub)
 
 
 def graph_subscription(svc: Mailboxes, cid: str, generation: int, token: str) -> None:
@@ -409,6 +439,19 @@ def capture_cleanup(svc: Mailboxes, conn: Connection, row: Any) -> tuple[str, st
             stored["payload"],
         )
         if stored["provider"] == "gmail":
+            shared = conn.execute(
+                select(connections.c.id)
+                .where(
+                    connections.c.provider == "gmail",
+                    connections.c.account == row["account"],
+                    connections.c.tenant == row["tenant"],
+                    connections.c.id != row["id"],
+                    connections.c.status == "connected",
+                )
+                .limit(1)
+            ).scalar_one_or_none()
+            if shared is not None:
+                return None
             return "POST", f"{GMAIL_USER}/stop", token
         return "DELETE", f"{GRAPH_SUBS}/{graph_id(state['id'])}", token
     except (Unavailable, KeyError):
@@ -427,76 +470,95 @@ def watch_notifications(monitor: Monitoring, stop: Event, directory: Path) -> No
             logger.warning("monitor_pubsub_configuration_unavailable")
     if pubsub is None and svc.config.graph_notifications is None:
         return
-    while not stop.is_set():
-        backoff = pause
-        row = None
+    retry: dict[str, float] = {}
+
+    def renew(row: Any) -> tuple[str, str, int] | None:
+        cid, generation = row["connection"], row["generation"]
+
+        def guard(conn: Connection, mailbox: Any) -> None:
+            svc.check(mailbox, generation)
+            active = monitor_row(conn, cid)
+            if not active or not active["enabled"] or active["generation"] != generation:
+                raise Unavailable("monitor_inactive", 409)
+
         try:
-            with svc.db.connect() as conn:
-                row = (
-                    conn.execute(
-                        select(monitors, connections.c.owner, connections.c.provider)
-                        .join(
-                            connections,
-                            connections.c.id == monitors.c.connection,
-                        )
-                        .where(
-                            monitors.c.enabled,
-                            monitors.c.baseline.is_not(None),
-                            connections.c.status == "connected",
-                            connections.c.generation == monitors.c.generation,
-                        )
-                    )
-                    .mappings()
-                    .first()
-                )
-            if row is not None:
-                cid, generation = row["connection"], row["generation"]
-
-                def guard(
-                    conn: Connection,
-                    mailbox: Any,
-                    cid: str = cid,
-                    generation: int = generation,
-                ) -> None:
-                    svc.check(mailbox, generation)
-                    active = monitor_row(conn, cid)
-                    if not active or not active["enabled"] or active["generation"] != generation:
-                        raise Unavailable("monitor_inactive", 409)
-
-                if (row["provider"] == "gmail" and pubsub is not None) or (
-                    row["provider"] == "graph" and svc.config.graph_notifications is not None
-                ):
-                    adapter, token, _ = svc.credentials(row["owner"], cid, guard)
-                    with svc.db.connect() as gate:
-                        key = 2**62 + int(cid[:15], 16)
-                        got: bool = gate.execute(
-                            text("SELECT pg_try_advisory_lock(:key)"), {"key": key}
-                        ).scalar_one()
-                        gate.commit()
-                        if got:
-                            try:
-                                if isinstance(adapter, Gmail) and pubsub is not None:
-                                    gmail_notifications(
-                                        svc, cid, generation, adapter, token["access"], pubsub
-                                    )
-                                elif isinstance(adapter, Graph):
-                                    graph_subscription(svc, cid, generation, token["access"])
-                            finally:
-                                gate.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": key})
-                                gate.commit()
+            adapter, secret, _ = svc.credentials(row["owner"], cid, guard)
+            with svc.db.connect() as gate:
+                key = 2**62 + int(cid[:15], 16)
+                got: bool = gate.execute(
+                    text("SELECT pg_try_advisory_lock(:key)"),
+                    {"key": key},
+                ).scalar_one()
+                gate.commit()
+                if not got:
+                    return None
+                try:
+                    if isinstance(adapter, Gmail) and pubsub is not None:
+                        name = gmail_enroll(svc, cid, generation, adapter, secret["access"])
+                        return name, cid, generation
+                    if isinstance(adapter, Graph) and svc.config.graph_notifications is not None:
+                        graph_subscription(svc, cid, generation, secret["access"])
+                finally:
+                    gate.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": key})
+                    gate.commit()
         except Exception as error:
-            if isinstance(error, Unavailable) and error.retry:
-                backoff = max(backoff, error.retry)
+            backoff = error.retry if isinstance(error, Unavailable) and error.retry else pause
+            retry[cid] = time.time() + max(backoff, pause)
             logger.warning("monitor_notification_transport_retry")
-            if row is not None:
-                with suppress(SQLAlchemyError), svc.db.begin() as conn:
-                    conn.execute(
-                        update(monitors)
-                        .where(
-                            monitors.c.connection == row["connection"],
-                            monitors.c.generation == row["generation"],
-                            monitors.c.enabled,
-                        )
-                        .values(transport=TRANSPORT[row["provider"]])
+            with suppress(SQLAlchemyError), svc.db.begin() as conn:
+                conn.execute(
+                    update(monitors)
+                    .where(
+                        monitors.c.connection == cid,
+                        monitors.c.generation == generation,
                     )
-        stop.wait(backoff)
+                    .values(transport=TRANSPORT[row["provider"]])
+                )
+        return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        while not stop.is_set():
+            try:
+                with svc.db.connect() as conn:
+                    rows = (
+                        conn.execute(
+                            select(
+                                monitors.c.connection,
+                                monitors.c.generation,
+                                connections.c.owner,
+                                connections.c.provider,
+                            )
+                            .join(connections, connections.c.id == monitors.c.connection)
+                            .where(
+                                monitors.c.enabled,
+                                monitors.c.baseline.is_not(None),
+                                connections.c.status == "connected",
+                                connections.c.generation == monitors.c.generation,
+                            )
+                            .limit(svc.config.max_active_monitors)
+                        )
+                        .mappings()
+                        .all()
+                    )
+                eligible = [
+                    row
+                    for row in rows
+                    if retry.get(row["connection"], 0) <= time.time()
+                    and (
+                        (row["provider"] == "gmail" and pubsub is not None)
+                        or (
+                            row["provider"] == "graph"
+                            and svc.config.graph_notifications is not None
+                        )
+                    )
+                ]
+                recipients: dict[str, list[tuple[str, int]]] = {}
+                for renewal in pool.map(renew, eligible):
+                    if renewal is not None:
+                        name, cid, generation = renewal
+                        recipients.setdefault(name, []).append((cid, generation))
+                if pubsub is not None:
+                    gmail_pull(svc, recipients, pubsub)
+            except Exception:
+                logger.warning("monitor_notification_poll_retry")
+            stop.wait(pause)

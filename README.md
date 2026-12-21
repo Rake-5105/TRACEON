@@ -2,7 +2,9 @@
 
 TRACEON is a cybersecurity research and development project for authorized email threat analysis. The current implementation includes a local FastAPI and React application, a shared EML parser, read-only mailbox acquisition, background Inbox monitoring, and opt-in classification experiments.
 
-Gmail consent and single-message acquisition have been tested with a dedicated account. Microsoft Graph and generic IMAP have fixture coverage. The remaining Gmail lifecycle checks are recorded in the [Phase 06 report](docs/PHASE_06_REPORT.md). Phase 07 monitoring passed local integration with provider-shaped fixtures. The live provider gate is pending. Geolocation and operational response remain roadmap items. Experimental classifiers remain research-only.
+Gmail consent and single-message acquisition have been tested with a dedicated account. Microsoft Graph and generic IMAP have fixture coverage. The owner confirmed completion of the dedicated Gmail live lifecycle on 20 December 2026. Provider-specific evidence is recorded in the [Phase 06 report](docs/PHASE_06_REPORT.md). Phase 07 monitoring passed local integration with provider-shaped fixtures. The Phase 08 implementation adds multi-account monitoring and account-filtered activity. See the [Phase 08 report](docs/PHASE_08_REPORT.md) and [multi-account setup guide](docs/PHASE_08_MULTI_ACCOUNT_SETUP.md) for test evidence and the separate two-mailbox live gate. Geolocation and operational response remain roadmap items. Experimental classifiers remain research-only.
+
+Phase 09 adds offline, opt-in header and authentication forensics for local EML and test mailbox acquisitions. See the [safe demo](docs/PHASE_09_FORENSIC_SETUP.md) and [validation report](docs/PHASE_09_REPORT.md). The remaining Phase 08 live two-mailbox and live experimental ML checks are assigned to Phase 18.
 
 ## Project design
 

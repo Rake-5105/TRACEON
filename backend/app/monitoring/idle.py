@@ -4,6 +4,7 @@ import logging
 import select as socket_select
 import time
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from ssl import SSLSocket
 from threading import Event
 from typing import cast
@@ -58,57 +59,85 @@ def idle_wait(
 
 def watch_imap(monitor: Monitoring, stop: Event) -> None:
     svc = monitor.svc
-    while not stop.is_set():
-        idle_supported = False
-        try:
-            with svc.db.connect() as lease:
-                row = (
-                    lease.execute(
-                        select(monitors, connections.c.owner)
-                        .join(
-                            connections,
-                            connections.c.id == monitors.c.connection,
-                        )
-                        .where(
-                            monitors.c.enabled,
-                            monitors.c.baseline.is_not(None),
-                            connections.c.provider == "imap",
-                            connections.c.status == "connected",
-                            connections.c.generation == monitors.c.generation,
-                        )
-                    )
-                    .mappings()
-                    .first()
-                )
-                if row is None:
-                    stop.wait(2)
-                    continue
-                cid, generation, owner = row["connection"], row["generation"], row["owner"]
-                key = 2**61 + int(cid[:15], 16)
-                if not lease.execute(
-                    text("SELECT pg_try_advisory_lock(:key)"), {"key": key}
-                ).scalar_one():
-                    stop.wait(1)
-                    continue
-                lease.commit()
-                try:
-                    idle_supported = _observe(monitor, stop, cid, generation, owner)
-                finally:
-                    lease.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": key})
-                    lease.commit()
-                    with svc.db.begin() as conn:
-                        conn.execute(
-                            update(monitors)
-                            .where(
-                                monitors.c.connection == cid,
-                                monitors.c.generation == generation,
-                                monitors.c.transport == "imap_idle",
+    running: dict[str, Future[bool]] = {}
+    retry: dict[str, float] = {}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        while not stop.is_set():
+            try:
+                for cid in list(running):
+                    future = running[cid]
+                    if future.done():
+                        retry[cid] = time.monotonic() + (1 if future.result() else monitor.polling)
+                        del running[cid]
+                if len(running) < 2:
+                    with svc.db.connect() as conn:
+                        rows = (
+                            conn.execute(
+                                select(
+                                    monitors.c.connection,
+                                    monitors.c.generation,
+                                    connections.c.owner,
+                                )
+                                .join(connections, connections.c.id == monitors.c.connection)
+                                .where(
+                                    monitors.c.enabled,
+                                    monitors.c.baseline.is_not(None),
+                                    connections.c.provider == "imap",
+                                    connections.c.status == "connected",
+                                    connections.c.generation == monitors.c.generation,
+                                )
+                                .order_by(monitors.c.connection)
                             )
-                            .values(transport="imap_poll")
+                            .mappings()
+                            .all()
                         )
-        except Exception:
-            logger.warning("monitor_imap_idle_retry")
-        stop.wait(0.5 if idle_supported else max(5, monitor.polling))
+                    for row in rows:
+                        cid = row["connection"]
+                        if cid not in running and retry.get(cid, 0) <= time.monotonic():
+                            running[cid] = pool.submit(
+                                observe_single,
+                                monitor,
+                                stop,
+                                cid,
+                                row["generation"],
+                                row["owner"],
+                            )
+                        if len(running) == 2:
+                            break
+            except Exception:
+                logger.warning("monitor_imap_schedule_retry")
+            stop.wait(2)
+
+
+def observe_single(monitor: Monitoring, stop: Event, cid: str, generation: int, owner: str) -> bool:
+    svc = monitor.svc
+    key = 2**61 + int(cid[:15], 16)
+    try:
+        with svc.db.connect() as lease:
+            if not lease.execute(
+                text("SELECT pg_try_advisory_lock(:key)"),
+                {"key": key},
+            ).scalar_one():
+                return False
+            lease.commit()
+            try:
+                return _observe(monitor, stop, cid, generation, owner)
+            finally:
+                lease.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": key})
+                lease.commit()
+                with svc.db.begin() as conn:
+                    conn.execute(
+                        update(monitors)
+                        .where(
+                            monitors.c.connection == cid,
+                            monitors.c.generation == generation,
+                            monitors.c.transport == "imap_idle",
+                        )
+                        .values(transport="imap_poll")
+                    )
+    except Exception:
+        logger.warning("monitor_imap_idle_retry")
+        return False
 
 
 def _observe(

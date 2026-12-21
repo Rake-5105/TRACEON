@@ -2,7 +2,9 @@
 
 import base64
 import os
+import time
 from functools import lru_cache
+from pathlib import Path
 
 import httpx
 from argon2 import PasswordHasher
@@ -26,6 +28,22 @@ def provider(request):
     assert request.method == "GET"
     assert request.url.host == "gmail.googleapis.com"
     key = request.url.path.split("/")[-1]
+    token = request.headers["Authorization"].removeprefix("Bearer ")
+    if token in ("multi-a", "multi-b"):
+        lane = token[-1]
+        assert key == "fixture-shared" or key.startswith(f"fixture-{lane}-")
+        paired = (lane == "a" and key == "fixture-a-second") or (
+            lane == "b" and key == "fixture-shared"
+        )
+        if paired:
+            # Both prefork children share the isolated container's temporary directory.
+            Path(f"/tmp/phase08-pair-{lane}").touch()
+            peer = Path("/tmp/phase08-pair-b" if lane == "a" else "/tmp/phase08-pair-a")
+            deadline = time.monotonic() + 20
+            while not peer.exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert peer.exists(), "Second Linux worker slot did not begin fixture retrieval"
+        time.sleep(0.75)
     if key == "missing":
         return httpx.Response(404)
     assert key.startswith("fixture-")
@@ -50,8 +68,6 @@ def service():
     )
     analyse = None
     if config.research_enabled:
-        from pathlib import Path
-
         from app.monitoring.research_runtime import research_analyser
 
         analyse = research_analyser(Path("/app"), Path(os.environ["PHASE07_RESEARCH_PYTHON"]))

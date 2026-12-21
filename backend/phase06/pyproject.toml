@@ -20,4 +20,9 @@ package = false
 email-threat-platform = { path = "..", package = false }
 
 [dependency-groups]
-dev = ["pytest>=9,<10", "ruff>=0.15,<1", "mypy>=1.19,<2"]
+dev = [
+    "pytest>=9,<10",
+    "ruff>=0.15,<1",
+    "mypy>=1.19,<2",
+    "dkimpy==1.1.8",
+]

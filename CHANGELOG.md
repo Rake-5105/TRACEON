@@ -2,6 +2,12 @@
 
 All notable project changes are recorded here.
 
+## Phase 09 — Header forensics
+
+- Added an offline header parser for local EML and opted-in mailbox acquisitions, with exact-byte digests and indexed, trust-labelled observations.
+- Added encrypted structured results, a mailbox-scoped forensic panel, and a versioned IP indicator contract for Phase 10. Reports use a fixture-only DKIM verifier and explicitly mark unavailable protocol evidence.
+- Deferred Phase 08's live two-mailbox and live experimental ML gates to Phase 18 by owner decision.
+
 ## Phase 04 — Offline URL and metadata research
 
 - Trained and calibrated logistic regression, Random Forest and XGBoost on the frozen URL benchmark. Locked and evaluated the forest once. [Report](docs/PHASE_04.md) documents collection bias and limitations.
@@ -36,3 +42,10 @@ All notable project changes are recorded here.
 - Added explicit monitoring controls, provider reconciliation, durable leased work, separate Linux acquisition worker and owner-scoped event replay.
 - Added optional Gmail Pub/Sub, Microsoft Graph basic webhook, IMAP IDLE assistance, and pinned CPU research inference.
 - Added [monitoring setup](docs/PHASE_07_MONITORING_SETUP.md) and [validation evidence](docs/PHASE_07_REPORT.md).
+
+
+## Phase 08 multi-account monitoring
+
+- Added explicit additional-account consent, identity-bound reauthorization, durable per-mailbox recovery, and a shared fair scheduler.
+- Added owner-scoped mailbox activity, filtering and replay plus independent pause, resume, rename and disconnect controls.
+- Recorded the owner's completion of the Phase 06 live prerequisite while keeping the Phase 08 live demonstration separate.

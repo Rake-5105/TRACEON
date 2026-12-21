@@ -70,3 +70,21 @@ The acquisition uniqueness constraint covers connection, provider message key di
 Migration `0003_phase07_monitoring` adds six tables. `mailbox_monitor` holds the enabled slot, provider transport, consent, connection generation, coverage dates, encrypted committed cursor and encrypted continuation, lease and retry schedule. A partial unique index permits only one enabled monitor. `mailbox_monitor_job` is the durable dispatch outbox with encrypted provider reference, scoped message key, generation, discovery round, bounded retry state and a processing lease. A discovery transaction commits pages and their work together. The final cursor covers durably discovered work. Completed acquisitions and model results remain separately queryable.
 
 `mailbox_monitor_result` keys a privacy-filtered result by Phase 06 acquisition and model version. `mailbox_monitor_event` holds scoped, ordered, sanitized lifecycle and processing events for replay. `mailbox_monitor_hint` deduplicates provider deliveries separately from checkpoints and encrypts their payload. `mailbox_monitor_subscription` holds encrypted optional subscription state and renewal dates. Disconnect clears active provider credentials, checkpoints and subscription data and cancels pending work. Existing minimal acquisition and research provenance remain subject to the local data policy.
+
+
+## Phase 08 changes
+
+Migration `0004_phase08_accounts` replaces the single-active partial index with a due-scan index. It creates `mailbox_account_profile`, keyed by the existing verified connection. The backfill assigns only the existing connection reference. Historical timestamps and labels are left unknown. Recent dispatch time is used by the shared scheduler. A composite job-to-acquisition foreign key enforces that work can reference a version from its own mailbox only. The original acquisition and model-version constraints remain active. Downgrade rejects a database with multiple enabled monitors rather than silently disabling any mailbox.
+
+Every baseline, checkpoint, continuation, subscription and processing job still belongs to one connection and its Inbox namespace. Reauthorization retains the canonical mailbox and rebinds protected checkpoints to its new authorization generation, with its monitor paused. Disconnection fences future reads and retains the last checkpoint, provenance and history. The next explicit reauthorization and resume performs reconciliation. Per-owner consolidated event replay depends on commit-ordered PostgreSQL event allocation.
+
+## Phase 09 · Header forensic results
+
+Alembic revision `0005_phase09_forensics` follows `0004_phase08_accounts`.
+
+| Table | Key and storage |
+| --- | --- |
+| `mailbox_forensic_settings` | Connection primary key and foreign key, generation and boolean consent. Missing or stale generation is disabled. |
+| `mailbox_forensic_result` | Acquisition, parser, policy and context form the primary key. The FK points to the owning acquisition. Stores status and encrypted structured payload. |
+
+The owner and connection are checked through the existing acquisition-to-mailbox association. The encrypted envelope binds the mailbox, acquisition and versions. The payload carries the acquisition and header digests and provenance. The system uses the same transaction for the acquisition, structured result and activity reference, with a savepoint to isolate forensic failure. Raw MIME and header bytes remain transient. Durable raw artifact custody and retention belong to a separately approved path.

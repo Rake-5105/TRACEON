@@ -58,6 +58,8 @@ def test_dedicated_linux_worker_restart_without_ui():
         pytest.skip("Use scripts/phase07.ps1 -Action integration to enable the Linux worker test.")
     network = os.environ.get("PHASE07_TEST_NETWORK", "email-threat-platform_internal")
     research_enabled = os.environ.get("PHASE07_TEST_RESEARCH") == "1"
+    # Include Docker startup and cold CPU bundle load in this test-only observation window.
+    observation_timeout = 85 if research_enabled else 35
     base = create_engine(host, hide_parameters=True)
     suffix = uuid.uuid4().hex[:12]
     scoped = "phase07_fixture_" + suffix
@@ -240,7 +242,7 @@ def test_dedicated_linux_worker_restart_without_ui():
         assert monitor.dispatch(publish)
         assert monitor.dispatch(publish)
         launch()
-        wait_for(lambda: state(2))
+        wait_for(lambda: state(2), timeout=observation_timeout)
         docker("stop", "-t", "10", container)
 
         monitor.control(owner, cid, "pause")
@@ -260,7 +262,7 @@ def test_dedicated_linux_worker_restart_without_ui():
             assert monitor.dispatch(publish)
         publish(*sent[0])  # stale lease delivered after the recovery enqueue
         launch()
-        wait_for(lambda: state(5))
+        wait_for(lambda: state(5), timeout=observation_timeout)
         with database.connect() as conn:
             assert conn.execute(select(func.count()).select_from(acquisitions)).scalar_one() == 3
             assert (

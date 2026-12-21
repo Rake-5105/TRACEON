@@ -7,8 +7,10 @@ from typing import TYPE_CHECKING, Annotated, Literal, cast
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from sqlalchemy import select
 
 from app.core.auth import require_dev_api_token
+from app.forensics.schema import settings as forensic_settings
 
 from .contract import Secret
 
@@ -34,16 +36,32 @@ class Login(Input):
 class Start(Input):
     provider: Literal["gmail", "graph", "imap"]
     test_account: Literal[True]
+    another: bool = False
     profile: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{0,31}$")
+
+
+class Reauthorize(Input):
+    test_account: Literal[True]
+    profile: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{0,31}$")
+
+
+class Rename(Input):
+    label: str = Field(min_length=1, max_length=80)
 
 
 class Page(Input):
     limit: int = Field(default=5, ge=1, le=10)
 
 
+class ForensicConsent(Input):
+    test_account: Literal[True]
+    enabled: bool
+
+
 class Fetch(Input):
     handle: str = Field(pattern=r"^[a-zA-Z0-9_-]{32}$")
     experimental: bool = False
+    forensic: bool = False
 
 
 def reject(code: str, status: int) -> HTTPException:
@@ -135,20 +153,55 @@ def logout(request: Request, response: Response) -> Secret:
 def connect(request: Request, body: Start) -> Secret:
     svc, owner = acting(request, mutate=True)
     if body.provider != "imap":
-        return {"authorization_url": svc.oauth_begin(owner, body.provider)}
-    if body.profile is None:
-        raise reject("imap_profile_unavailable", 404)
-    profile = svc.config.imap.get(body.profile)
-    if profile is None or profile.owner != owner.name:
-        raise reject("imap_profile_unavailable", 404)
+        return {"authorization_url": svc.oauth_begin(owner, body.provider, another=body.another)}
+    return connect_imap(svc, owner, body.profile)
+
+
+def connect_imap(
+    svc: "Mailboxes",
+    owner: "Owner",
+    name: str | None,
+    expected: list[str | int] | None = None,
+) -> Secret:
     from .imap import Imap
 
+    profile = svc.config.imap.get(name or "")
+    if name is None or profile is None or profile.owner != owner.name:
+        raise reject("imap_profile_unavailable", 404)
     adapter = svc.adapter("imap")
     if not isinstance(adapter, Imap):
         raise reject("provider_not_configured", 503)
-    identity, secret = adapter.connect(body.profile)
-    svc.connected(owner, "imap", identity, secret)
-    return {"connected": True}
+    identity, secret = adapter.connect(name)
+    cid = svc.connected(
+        owner, "imap", identity, secret, new_only=expected is None, expected=expected
+    )
+    return {"connected": True, "id": cid}
+
+
+@router.post("/{cid}/reauthorize")
+def reauthorize(request: Request, cid: ConnectionId, body: Reauthorize) -> Secret:
+    from sqlalchemy import select
+
+    from .accounts import profiles
+
+    svc, owner = acting(request, mutate=True)
+    with svc.db.connect() as conn:
+        row = svc.connection(conn, owner, cid)
+        provider = row["provider"]
+        expected = svc.reauth_target(conn, owner, cid)
+        configured = conn.execute(
+            select(profiles.c.config_ref).where(profiles.c.connection == cid)
+        ).scalar_one_or_none()
+    if provider == "imap":
+        return connect_imap(svc, owner, body.profile or configured, expected)
+    return {"authorization_url": svc.oauth_begin(owner, provider, target=cid)}
+
+
+@router.post("/{cid}/label")
+def label(request: Request, cid: ConnectionId, body: Rename) -> Secret:
+    svc, owner = acting(request, mutate=True)
+    svc.rename(owner, cid, body.label)
+    return {"status": "updated"}
 
 
 @callbacks.get("/{provider}/callback")
@@ -178,6 +231,7 @@ def callback(request: Request, provider: Literal["gmail", "graph"]) -> RedirectR
             "provider_throttled": "throttled",
             "provider_busy": "throttled",
             "mailbox_already_connected": "already-connected",
+            "mailbox_identity_mismatch": "identity-mismatch",
         }.get(error.code, "unavailable")
     return RedirectResponse(f"{svc.config.origin}/#mailbox-{outcome}", status_code=303)
 
@@ -191,7 +245,38 @@ def inbox(request: Request, cid: ConnectionId, body: Page) -> Secret:
 @router.post("/{cid}/acquire")
 def acquire(request: Request, cid: ConnectionId, body: Fetch) -> Secret:
     svc, owner = acting(request, mutate=True)
-    return svc.acquire(owner, cid, body.handle, body.experimental)
+    return svc.acquire(owner, cid, body.handle, body.experimental, forensic=body.forensic)
+
+
+@router.get("/{cid}/forensics")
+def forensic_status(request: Request, cid: ConnectionId) -> Secret:
+    svc, owner = acting(request)
+    with svc.db.connect() as conn:
+        svc.alive(conn, owner)
+        row = svc.connection(conn, owner, cid)
+        found = conn.execute(
+            select(forensic_settings.c.enabled).where(
+                forensic_settings.c.connection == cid,
+                forensic_settings.c.generation == row["generation"],
+            )
+        ).scalar_one_or_none()
+    return {"enabled": row["status"] == "connected" and bool(found)}
+
+
+@router.post("/{cid}/forensics")
+def forensic_consent(request: Request, cid: ConnectionId, body: ForensicConsent) -> Secret:
+    from app.forensics.store import configure
+
+    svc, owner = acting(request, mutate=True)
+    return configure(svc, owner, cid, body.enabled)
+
+
+@router.get("/{cid}/forensics/{aid}")
+def forensic_detail(request: Request, cid: ConnectionId, aid: ConnectionId) -> Secret:
+    from app.forensics.store import detail
+
+    svc, owner = acting(request)
+    return detail(svc, owner, cid, aid)
 
 
 @router.post("/{cid}/disconnect")

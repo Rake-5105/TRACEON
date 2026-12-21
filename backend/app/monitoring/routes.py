@@ -60,12 +60,42 @@ def control(
     return monitor.view(owner, cid)
 
 
+@router.get("/overview")
+def mailbox_overview(
+    request: Request,
+    mailbox: Annotated[str | None, Query(pattern=r"^[0-9a-f]{32}$")] = None,
+    after: Annotated[int | None, Query(ge=0, le=2**63 - 1)] = None,
+    before: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None,
+) -> Secret:
+    from app.connectors.routes import reject
+    from app.monitoring.overview import overview
+
+    if after is not None and before is not None:
+        raise reject("ambiguous_event_cursor", 422)
+    svc, owner = acting(request)
+    return overview(svc, owner, mailbox, after, before) or {}
+
+
+@streams.websocket("/overview/stream")
+async def overview_stream(
+    socket: WebSocket,
+    mailbox: Annotated[str | None, Query(pattern=r"^[0-9a-f]{32}$")] = None,
+    after: Annotated[int, Query(ge=0, le=2**63 - 1)] = 0,
+) -> None:
+    await stream_events(socket, mailbox, after, combined=True)
+
+
 @streams.websocket("/{cid}/monitor/stream")
 async def updates(
     socket: WebSocket,
     cid: Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")],
     after: Annotated[int, Query(ge=0, le=2**63 - 1)] = 0,
 ) -> None:
+    await stream_events(socket, cid, after, combined=False)
+
+
+async def stream_events(socket: WebSocket, cid: str | None, after: int, *, combined: bool) -> None:
+    from app.monitoring.overview import overview
     from app.monitoring.service import Monitoring
 
     svc = getattr(socket.app.state, "mailboxes", None)
@@ -76,13 +106,16 @@ async def updates(
             socket.headers.get("authorization", "").encode(),
             ("Bearer " + socket.app.state.settings.dev_api_token.get_secret_value()).encode(),
         )
-        or len(socket.scope["query_string"]) > 32
+        or len(socket.scope["query_string"]) > (90 if combined else 32)
     ):
         await socket.close(code=1008)
         return
-    if any(
-        key != "after" or not re.fullmatch(r"[0-9]{1,19}", value)
-        for key, value in socket.query_params.multi_items()
+    pairs = socket.query_params.multi_items()
+    allowed = {"after": r"[0-9]{1,19}"}
+    if combined:
+        allowed["mailbox"] = r"[0-9a-f]{32}"
+    if len({key for key, _ in pairs}) != len(pairs) or any(
+        key not in allowed or not re.fullmatch(allowed[key], value) for key, value in pairs
     ):
         await socket.close(code=1008)
         return
@@ -91,6 +124,9 @@ async def updates(
 
     def get_view(cursor: int, initial: bool = False) -> Secret | None:
         owner = svc.owner(cookie)
+        if combined:
+            return overview(svc, owner, cid, cursor, force=initial)
+        assert cid is not None
         return monitor.stream_view(owner, cid, cursor, initial)
 
     try:

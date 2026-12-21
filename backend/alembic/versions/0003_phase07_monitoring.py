@@ -12,6 +12,8 @@ depends_on = None
 
 def upgrade() -> None:
     schema.create_all(bind=op.get_bind(), tables=TABLES, checkfirst=False)
+    op.execute("CREATE UNIQUE INDEX uq_mailbox_monitor_active ON mailbox_monitor (slot) "
+               "WHERE enabled")
 
 
 def downgrade() -> None:

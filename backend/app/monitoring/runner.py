@@ -88,19 +88,28 @@ def main() -> None:
         daemon=True,
     )
     hints.start()
-    logger.info("mailbox_monitor_started")
-    try:
+
+    def reconcile() -> None:
         while not stop.is_set():
             try:
                 monitor.sync()
             except Exception:
                 logger.warning("monitor_sync_retry")
             stop.wait(1)
+
+    lanes = [Thread(target=reconcile, name=f"mailbox-sync-{i}", daemon=True) for i in range(2)]
+    for lane in lanes:
+        lane.start()
+    logger.info("mailbox_monitor_started")
+    try:
+        stop.wait()
     finally:
         stop.set()
         thread.join(timeout=10)
         idle.join(timeout=10)
         hints.join(timeout=10)
+        for lane in lanes:
+            lane.join(timeout=20)
         service.db.dispose()
         logger.info("mailbox_monitor_stopped")
 

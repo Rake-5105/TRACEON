@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import { formatStatus as label } from "./api";
+import ForensicAnalysis, { ForensicConsent, type ForensicRef } from "./ForensicAnalysis";
 
 type Transport = "gmail_history" | "graph_delta" | "imap_poll" | "imap_idle"
   | "gmail_pubsub" | "graph_webhook";
-type Observations = {
+export type Observations = {
   content?: { score?: number; reason?: string };
   url?: { max?: number; status?: string };
   metadata?: { observations?: { rule_id: string; status: string }[] };
@@ -11,6 +13,7 @@ type Observations = {
 type Change = { id: string; state: string; kind: string; at: string; detail: {
   retrieval_ms?: number; parse_ms?: number; inference_ms?: number | null; queue_wait_ms?: number;
   reason?: string; version?: string; discovered?: number; observations?: Observations;
+  forensic?: ForensicRef;
 } };
 type Snapshot = {
   state: string; enabled: boolean; experimental: boolean; transport: Transport;
@@ -29,10 +32,9 @@ const transports: Record<Transport, string> = {
   gmail_pubsub: "Gmail Pub/Sub and history reconciliation",
   graph_webhook: "Graph webhook and delta reconciliation",
 };
-const label = (value: string) => value.toLowerCase().replaceAll("_", " ");
 const date = (value: string | null) => value ? new Date(value).toLocaleString() : "Unavailable";
 
-function ObservationsView({ data }: { data: Observations }) {
+export function ObservationsView({ data }: { data: Observations }) {
   return <details><summary>Research observations</summary>
     <p>Content score {data.content?.score?.toFixed(4) ?? "Unavailable"}
       {" · "}URL maximum {data.url?.max?.toFixed(4) ?? "Unavailable"}
@@ -127,6 +129,7 @@ export default function Monitoring({ id, csrf, research, request }: Props) {
 
   return <section className="monitoring-panel" aria-label="Inbox monitoring">
     <h3>Inbox monitoring</h3>
+    <ForensicConsent mailbox={id} request={request} csrf={csrf} />
     {error && <p role="alert" className="error-banner">{error}</p>}
     {!view ? <p>Loading monitoring status…</p> : <>
       <p role="status"><strong>{label(view.state)}</strong> · {transports[view.transport]}
@@ -160,6 +163,8 @@ export default function Monitoring({ id, csrf, research, request }: Props) {
             {item.detail.inference_ms != null && " · Inference " + item.detail.inference_ms + " ms"}
             {item.detail.observations && item.detail.version &&
               <ObservationsView data={item.detail.observations} />}
+            {item.detail.forensic && <ForensicAnalysis mailbox={id} request={request}
+              result={item.detail.forensic} />}
           </li>)}</ul>
       </details>}
     </>}

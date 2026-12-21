@@ -45,3 +45,10 @@ Use authorization code with state and PKCE where provider supports it; exact cli
 | IMAP | UID and UIDVALIDITY reconciliation over TLS | READONLY Inbox selection and BODY.PEEK. The UIDNEXT baseline excludes older UIDs. Empty ranges produce no fetch. IDLE wakes polling when advertised. UIDVALIDITY reset creates a new namespace and reports a gap. |
 
 The monitor processes new provider Inbox arrivals relative to its committed baseline. Retries cannot reacquire a message that was removed before raw bytes were retrieved. Recovery bounds and live verification are recorded in the [Phase 07 report](PHASE_07_REPORT.md). The earlier Phase 06 preview remains deliberately small and is independent of monitoring.
+
+
+## Phase 08 multi-account behavior
+
+Gmail and Graph retain their existing validated provider identities and issuer/tenant scopes. IMAP uses the configured TLS hostname, fixed port 993 and provider-authenticated account name with original case. Inbox UIDVALIDITY is a separate discovery namespace. Owner-supplied labels only affect display. Distinct providers, owners or distinct IMAP profiles resolving to different authenticated identities stay separate. Parallel configuration of the same underlying mailbox through different protocols can produce two observation streams.
+
+The scheduler runs up to two discovery lanes and maintains one lease per mailbox. When more than one monitor is active, a mailbox receives at most one queued/running dispatch lease, with up to four globally. The Linux worker consumes up to two at a time by default. The dispatch timestamp rotates admission under contention. IMAP uses up to two cancellable IDLE sessions with UID reconciliation for all enabled inboxes. A shared optional Gmail pull associates hints with active enrolled watches before acknowledgement. Optional Graph subscriptions keep their original per-account mapping. Push and IDLE remain advisory to cursor reconciliation.

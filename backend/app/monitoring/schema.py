@@ -40,13 +40,6 @@ monitors = Table(
     Column("cursor", LargeBinary),
     Column("continuation", LargeBinary),
 )
-Index(
-    "uq_mailbox_monitor_active",
-    monitors.c.slot,
-    unique=True,
-    postgresql_where=monitors.c.enabled,
-    sqlite_where=monitors.c.enabled,
-)
 
 jobs = Table(
     "mailbox_monitor_job",

@@ -22,10 +22,11 @@ from app.connectors.graph import scoped as graph_scoped
 from app.connectors.http import Http
 from app.connectors.imap import Imap, Profile, verified_addresses
 from app.connectors.private import PrivateSettings, Vault
-from app.connectors.schema import acquisitions, connections, flows, schema, selections
+from app.connectors.schema import acquisitions, connections, flows, selections
 from app.connectors.store import COOKIE, Mailboxes
 from app.features import parse_message
 from app.main import create_app
+from app.monitoring.schema import schema
 
 HARMLESS = (
     b"From: Fixture <owner@example.org>\r\nSubject: Harmless rehearsal\r\n"

@@ -27,6 +27,8 @@ class ConnectionState:
     id: str
     provider: Provider
     status: ConnectionStatus
+    label: str | None = None
+    consented_at: float | None = None
 
 
 @dataclass(frozen=True, slots=True)

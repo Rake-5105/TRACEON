@@ -10,7 +10,7 @@ from threading import Lock
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
-from sqlalchemy import Engine, Table, delete, insert, select, text, update
+from sqlalchemy import Engine, Table, delete, func, insert, select, text, update
 from sqlalchemy.dialects.postgresql import Insert as PostgresInsert
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import Insert as SQLiteInsert
@@ -18,8 +18,8 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Connection, RowMapping
 
 from app.features import VERSION, parse_message
-from app.monitoring.schema import monitors
 
+from .accounts import profiles
 from .contract import Acquired, Adapter, ConnectionState, Identity, MessageRef, Secret, Unavailable
 from .private import PrivateSettings, Vault, digest
 from .schema import acquisitions, connections, flows, selections, sessions
@@ -161,31 +161,63 @@ class Mailboxes:
             is not None
         )
 
-    def oauth_begin(self, owner: Owner, provider: str) -> str:
+    def oauth_begin(
+        self,
+        owner: Owner,
+        provider: str,
+        *,
+        another: bool = False,
+        target: str | None = None,
+    ) -> str:
         adapter = self.adapter(provider)
         if adapter.auth_kind != "oauth":
             raise Unavailable("provider_not_configured", 503)
         with self.db.connect() as conn:
-            if self.oauth_connected(conn, owner, provider):
+            expected = self.reauth_target(conn, owner, target, provider) if target else None
+            if not another and target is None and self.oauth_connected(conn, owner, provider):
                 raise Unavailable("mailbox_already_connected", 409)
+            if not another and target is None:
+                prior = (
+                    conn.execute(
+                        select(connections.c.id, connections.c.generation)
+                        .where(
+                            connections.c.owner == owner.name,
+                            connections.c.provider == provider,
+                        )
+                        .limit(2)
+                    )
+                    .mappings()
+                    .all()
+                )
+                if len(prior) == 1:
+                    expected = [prior[0]["id"], prior[0]["generation"]]
+                elif prior:
+                    raise Unavailable("mailbox_selection_required", 409)
         state = secrets.token_urlsafe(32)
         url, flow = adapter.begin(state)
         key = digest(state)
         with self.db.begin() as conn:
             self.alive(conn, owner)
-            if self.oauth_connected(conn, owner, provider):
-                raise Unavailable("mailbox_already_connected", 409)
             self.prune(conn)
-            conn.execute(
-                delete(flows).where(flows.c.sid == owner.sid, flows.c.provider == provider)
-            )
+            if not another and target is None:
+                if self.oauth_connected(conn, owner, provider):
+                    raise Unavailable("mailbox_already_connected", 409)
+                conn.execute(
+                    delete(flows).where(flows.c.sid == owner.sid, flows.c.provider == provider)
+                )
+            count = conn.execute(
+                select(func.count()).select_from(flows).where(flows.c.sid == owner.sid)
+            ).scalar_one()
+            if count >= 8:
+                raise Unavailable("oauth_flows_full", 429, FLOW_TTL)
+            payload = dict(flow, _account_flow={"another": another, "target": expected})
             conn.execute(
                 insert(flows).values(
                     state=key,
                     sid=owner.sid,
                     provider=provider,
                     expiry=int(time.time()) + FLOW_TTL,
-                    payload=self.vault.seal("oauth", key, flow),
+                    payload=self.vault.seal("oauth", key, payload),
                 )
             )
         return url
@@ -204,16 +236,44 @@ class Mailboxes:
                 )
                 .returning(flows.c.payload)
             ).scalar_one_or_none()
-            already_connected = row is not None and self.oauth_connected(conn, owner, provider)
         if row is None:
             raise Unavailable("invalid_oauth_state", 400)
         if "error" in params or not params.get("code"):
             raise Unavailable("authorization_denied", 403)
-        if already_connected:
-            raise Unavailable("mailbox_already_connected", 409)
         flow = self.vault.open("oauth", key, row)
+        binding = flow.pop("_account_flow", {})
+        expected = binding.get("target")
+        another = binding.get("another", False)
+        if not another and not expected:
+            with self.db.connect() as conn:
+                if self.oauth_connected(conn, owner, provider):
+                    raise Unavailable("mailbox_already_connected", 409)
         identity, secret = self.adapter(provider).complete(flow, params)
-        self.connected(owner, provider, identity, secret, oauth_callback=True)
+        self.connected(
+            owner,
+            provider,
+            identity,
+            secret,
+            oauth_callback=not another and not expected,
+            new_only=expected is None,
+            expected=expected,
+        )
+
+    def reauth_target(
+        self,
+        conn: Connection,
+        owner: Owner,
+        cid: str,
+        provider: str | None = None,
+    ) -> list[str | int]:
+        row = self.connection(conn, owner, cid)
+        if provider is not None and row["provider"] != provider:
+            raise Unavailable("mailbox_identity_mismatch", 409)
+        return [cid, int(row["generation"])]
+
+    @staticmethod
+    def account_label(provider: str) -> str:
+        return {"gmail": "Gmail", "graph": "Outlook", "imap": "IMAP"}[provider]
 
     def connected(
         self,
@@ -223,7 +283,11 @@ class Mailboxes:
         secret: Secret,
         *,
         oauth_callback: bool = False,
+        new_only: bool = False,
+        expected: list[str | int] | None = None,
     ) -> str:
+        from app.monitoring.service import event, reauthorize_monitor
+
         if not identity.account:
             raise Unavailable("identity_validation_failed", 403)
         scope = dict(
@@ -236,7 +300,6 @@ class Mailboxes:
             self.alive(conn, owner)
             if oauth_callback:
                 if conn.dialect.name == "postgresql":
-                    # Reserve negative advisory keys for connection activation.
                     lock_key = -1 - int(digest(f"oauth:{owner.name}:{provider}")[:15], 16)
                     locked: bool = conn.execute(
                         text("SELECT pg_try_advisory_xact_lock(:key)"), {"key": lock_key}
@@ -245,20 +308,30 @@ class Mailboxes:
                         raise Unavailable("provider_busy", 429, 2)
                 if self.oauth_connected(conn, owner, provider):
                     raise Unavailable("mailbox_already_connected", 409)
-            cid = uuid.uuid4().hex
-            stmt = self.insert_unique(conn, connections).values(
-                id=cid, **scope, status="disconnected", generation=0, cooldown=0
-            )
-            conn.execute(
-                stmt.on_conflict_do_nothing(
-                    index_elements=["owner", "provider", "account", "tenant"]
+            if expected is not None:
+                row = self.connection(conn, owner, str(expected[0]), locked=True)
+                if row["generation"] != expected[1] or any(row[k] != v for k, v in scope.items()):
+                    raise Unavailable("mailbox_identity_mismatch", 409)
+            else:
+                stmt = self.insert_unique(conn, connections).values(
+                    id=uuid.uuid4().hex,
+                    **scope,
+                    status="disconnected",
+                    generation=0,
+                    cooldown=0,
                 )
-            )
-            row = (
-                conn.execute(select(connections).filter_by(**scope).with_for_update())
-                .mappings()
-                .one()
-            )
+                conn.execute(
+                    stmt.on_conflict_do_nothing(
+                        index_elements=["owner", "provider", "account", "tenant"],
+                    )
+                )
+                row = (
+                    conn.execute(select(connections).filter_by(**scope).with_for_update())
+                    .mappings()
+                    .one()
+                )
+                if new_only and row["generation"]:
+                    raise Unavailable("mailbox_already_connected", 409)
             cid = str(row["id"])
             generation = row["generation"] + 1
             sealed = self.vault.seal(
@@ -267,19 +340,58 @@ class Mailboxes:
             conn.execute(
                 update(connections)
                 .where(connections.c.id == cid)
-                .values(status="connected", generation=generation, cooldown=0, secret=sealed)
+                .values(
+                    status="connected",
+                    generation=generation,
+                    cooldown=0,
+                    secret=sealed,
+                )
             )
-            if (
-                conn.execute(
-                    select(monitors.c.connection).where(monitors.c.connection == cid)
-                ).scalar_one_or_none()
-                is not None
-            ):
-                from app.monitoring.service import stop_connection
-
-                stop_connection(conn, cid, "disconnected")
+            now = time.time()
+            profile = self.insert_unique(conn, profiles).values(
+                connection=cid,
+                created_at=now,
+                consented_at=now,
+                updated_at=now,
+                config_ref=secret.get("profile") if provider == "imap" else provider + "-local",
+            )
+            conn.execute(
+                profile.on_conflict_do_update(
+                    index_elements=["connection"],
+                    set_={
+                        "consented_at": now,
+                        "updated_at": now,
+                        "config_ref": profile.excluded.config_ref,
+                    },
+                )
+            )
+            if row["generation"]:
+                reauthorize_monitor(conn, self, owner.name, cid, generation)
             conn.execute(delete(selections).where(selections.c.connection == cid))
+            event(conn, cid, "account", "reauthorized" if row["generation"] else "consented")
             return cid
+
+    def rename(self, owner: Owner, cid: str, label: str) -> None:
+        from app.monitoring.service import event
+
+        label = label.strip()
+        if not label or any(not char.isprintable() for char in label):
+            raise Unavailable("invalid_mailbox_label", 422)
+        with self.db.begin() as conn:
+            self.alive(conn, owner)
+            self.connection(conn, owner, cid, locked=True)
+            stmt = self.insert_unique(conn, profiles).values(
+                connection=cid,
+                label=label,
+                updated_at=time.time(),
+            )
+            conn.execute(
+                stmt.on_conflict_do_update(
+                    index_elements=["connection"],
+                    set_={"label": label, "updated_at": stmt.excluded.updated_at},
+                )
+            )
+            event(conn, cid, "account", "renamed")
 
     @staticmethod
     def insert_unique(conn: Connection, table: Table) -> PostgresInsert | SQLiteInsert:
@@ -316,13 +428,24 @@ class Mailboxes:
 
     def list_connections(self, owner: Owner) -> list[ConnectionState]:
         with self.db.connect() as conn:
+            self.alive(conn, owner)
+            rows = conn.execute(
+                select(
+                    connections.c.id,
+                    connections.c.provider,
+                    connections.c.status,
+                    profiles.c.label,
+                    profiles.c.consented_at,
+                )
+                .outerjoin(profiles, profiles.c.connection == connections.c.id)
+                .where(connections.c.owner == owner.name)
+                .order_by(connections.c.provider, connections.c.id)
+            ).mappings()
             return [
-                ConnectionState(row["id"], row["provider"], row["status"])
-                for row in conn.execute(
-                    select(connections.c.id, connections.c.provider, connections.c.status)
-                    .where(connections.c.owner == owner.name)
-                    .order_by(connections.c.provider)
-                ).mappings()
+                ConnectionState(
+                    row["id"], row["provider"], row["status"], row["label"], row["consented_at"]
+                )
+                for row in rows
             ]
 
     def disconnect(self, owner: Owner, cid: str) -> str:
@@ -343,9 +466,9 @@ class Mailboxes:
 
             stop_connection(conn, cid, "disconnected")
             conn.execute(delete(selections).where(selections.c.connection == cid))
-            conn.execute(
-                delete(flows).where(flows.c.sid == owner.sid, flows.c.provider == row["provider"])
-            )
+            from app.monitoring.service import event
+
+            event(conn, cid, "account", "disconnected")
         if cleanup:
             try:
                 request_json(*cleanup)
@@ -376,9 +499,10 @@ class Mailboxes:
                     )
                 )
                 if result.rowcount:
-                    from app.monitoring.service import stop_connection
+                    from app.monitoring.service import event, stop_connection
 
                     stop_connection(conn, cid, "reauthorization_required")
+                    event(conn, cid, "account", "reauthorization_required")
                     conn.execute(delete(selections).where(selections.c.connection == cid))
             if error.retry:
                 conn.execute(
@@ -496,7 +620,15 @@ class Mailboxes:
                 results.append(dict(handle=token, received=message.received, unread=message.unread))
         return results
 
-    def acquire(self, owner: Owner, cid: str, token: str, score: bool) -> Secret:
+    def acquire(
+        self,
+        owner: Owner,
+        cid: str,
+        token: str,
+        score: bool,
+        *,
+        forensic: bool = False,
+    ) -> Secret:
         key = digest(token)
         with self.db.connect() as conn:
             self.check(self.connection(conn, owner, cid))
@@ -547,11 +679,14 @@ class Mailboxes:
                 sha,
                 acquired_at,
             )
+            verdict = "analysis_disabled"
+            summary: Secret = {}
+            new_result = False
             if score:
                 from app.monitoring.processing import research
                 from app.monitoring.service import RESEARCH_VERSION, VERDICTS
 
-                verdict, summary, inference_ms, _ = research(
+                verdict, summary, inference_ms, new_result = research(
                     conn,
                     self,
                     acquisition,
@@ -570,6 +705,29 @@ class Mailboxes:
                     }
                 else:
                     analysis = {"status": "unavailable", "reason": verdict}
+            forensic_ref: Secret | None = None
+            forensic_created = False
+            if forensic:
+                from app.forensics.store import save
+
+                forensic_ref, forensic_created = save(
+                    conn, self, cid, acquisition, message, acquired_at
+                )
+            if created or new_result or forensic_created:
+                from app.monitoring.service import event
+
+                event(
+                    conn,
+                    cid,
+                    "processing",
+                    verdict,
+                    source="manual",
+                    observations=summary,
+                    **({"forensic": forensic_ref} if forensic_ref else {}),
+                    retrieval_ms=round(acquisition_ms, 2),
+                    parse_ms=round(parse_ms, 2),
+                    inference_ms=inference_ms,
+                )
         return dict(
             privacy_mode="transient_test",
             duplicate=not created,
@@ -580,6 +738,7 @@ class Mailboxes:
             parser_version=VERSION,
             parsing=parsed,
             analysis=analysis,
+            forensic=forensic_ref,
             timing_ms=dict(
                 acquisition=round(acquisition_ms, 2),
                 parsing=round(parse_ms, 2),
