@@ -22,7 +22,10 @@ class JsonFormatter(logging.Formatter):
             "message": record.getMessage(),
             "correlation_id": correlation_id_var.get(),
         }
-        for field in ("method", "path", "status_code", "duration_ms", "dependency"):
+        for field in (
+            "method", "path", "status_code", "duration_ms", "dependency",
+            "event_id", "actor", "action", "outcome",
+        ):
             value = getattr(record, field, None)
             if value is not None:
                 payload[field] = value

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Insights from "./Insights";
 import EvidenceVault from "./EvidenceVault";
+import LocalResponse from "./LocalResponse";
 import Monitoring from "./Monitoring";
 import Attachments, { type AttachmentRef } from "./Attachments";
 import Infrastructure, { type InfrastructureRef } from "./Infrastructure";
@@ -319,6 +320,8 @@ export default function Mailboxes() {
                 research={!!session.research} request={mailbox} />
               <Insights id={connection.id} csrf={session.csrf} request={mailbox} />
               <EvidenceVault id={connection.id} csrf={session.csrf} request={mailbox} />
+              {session.csrf && <LocalResponse id={connection.id} name={name}
+                csrf={session.csrf} request={mailbox} />}
             </>}
         </div>;
       })}

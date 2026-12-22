@@ -275,3 +275,16 @@ See the [Phase 11 report](PHASE_11_REPORT.md) for timings, the initial integrati
 ## Phase 14 validation
 
 197 non-integration and 9 integration tests passed before the final timeline-consent guard. The PostgreSQL migration and concurrent custody test passed. The final focused rerun was blocked by automatic approval review. See [Phase 14 results](PHASE_14_TEST_RESULTS.md).
+## Phase 15 access-control validation
+
+- Phase 14 consent prerequisite passed all 10 evidence tests. The final non-integration suite passed 205 tests with 10 deselected and one existing Starlette warning.
+- Ruff, strict mypy, frontend typecheck, ESLint and production build passed. All 44 protected artifact hashes matched their baseline after the changes.
+- The focused real PostgreSQL run passed three tests covering the audit revision, prior evidence preservation and acquisition deduplication. The network-denied scanner passed its real static/OCR/QR fixture.
+- The rebuilt-worker infrastructure rerun passed all nine selected tests. The separate scanner test brought final integration evidence to 10 passes. Source-only unified setup passed migration, local sign-in, persistent audit read, repeat startup and restart.
+- See [the Phase 15 report](PHASE_15_REPORT.md) for service integration results, setup validation and the mandatory Phase 18 live checks.
+## Phase 16 response validation
+
+- The Phase 15 backend baseline passed 205 tests. The Phase 16 infrastructure rerun passed 11 tests after both legacy PostgreSQL fixtures were updated to use Alembic. PostgreSQL, Redis, Linux Celery and the static/OCR/QR scanner were exercised.
+- The final backend run passed 217 non-integration tests, with 11 deselected. The focused response suite passed 12. Ruff, strict mypy, TypeScript, ESLint and the frontend production build passed.
+- Isolated unified setup upgraded to `0012_phase16_response`, passed Vite-proxied owner sign-in, reused six managed services on repeat, and restarted cleanly.
+- All 44 protected artifact hashes and the three saved private configuration baselines matched. See the [Phase 16 report](PHASE_16_REPORT.md) for the backend and frontend results and Phase 18 live gate.

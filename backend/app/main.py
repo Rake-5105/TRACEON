@@ -4,15 +4,19 @@ import logging
 import re
 import time
 import uuid
+from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.routes import router
+from app.connectors.audit import record as record_audit
 from app.connectors.contract import Unavailable
 from app.connectors.routes import callbacks
 from app.connectors.routes import router as mailbox_router
@@ -23,8 +27,10 @@ from app.evidence.routes import router as evidence_router
 from app.insights.routes import router as insights_router
 from app.intelligence.routes import router as intelligence_router
 from app.monitoring.routes import notifications, streams
+from app.response.routes import router as response_router
 
 logger = logging.getLogger(__name__)
+audit_logger = logging.getLogger("traceon.audit")
 _REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,96}$")
 
 
@@ -53,7 +59,8 @@ async def mailbox_boundary(
             return denied(403, "origin_denied")
         size = request.headers.get("content-length", "")
         local_eml = re.fullmatch(
-            r"/api/v1/mailboxes/evidence/[0-9a-f]{32}/[0-9a-f]{32}/eml", request.url.path,
+            r"/api/v1/mailboxes/evidence/[0-9a-f]{32}/[0-9a-f]{32}/eml",
+            request.url.path,
         )
         limit = 1048576 if local_eml else 4096
         if (
@@ -112,6 +119,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = resolved_settings
+    app.state.active_mailbox_streams = 0
+    app.state.graph_notification_attempts = deque()
     app.add_middleware(
         CORSMiddleware,
         allow_origins=resolved_settings.allowed_cors_origins,
@@ -128,6 +137,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(callbacks)
     app.include_router(streams)
     app.include_router(notifications)
+    app.include_router(response_router)
 
     @app.middleware("http")
     async def request_context(request: Request, call_next):  # type: ignore[no-untyped-def]
@@ -146,6 +156,51 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             else:
                 response = await call_next(request)
             response.headers["X-Request-ID"] = request_id
+            route = getattr(request.scope.get("route"), "path", None)
+            if mailbox and (
+                request.method != "GET"
+                or response.status_code >= 400
+                or (route and route.startswith("/api/v1/mailboxes/evidence/"))
+                or getattr(request.state, "oauth_outcome", None)
+            ):
+                status = response.status_code
+                actor = getattr(request.state, "audit_actor", None)
+                route = route or "/api/v1/mailboxes"
+                outcome = getattr(request.state, "oauth_outcome", None) or (
+                    "denied" if 400 <= status < 500 else "failed" if status >= 500 else "success"
+                )
+                event_id = uuid.uuid4().hex
+                svc = getattr(request.app.state, "mailboxes", None)
+                method = (
+                    request.method
+                    if request.method in {"GET", "POST", "PUT", "DELETE", "PATCH"}
+                    else "OTHER"
+                )
+                if svc is not None:
+                    try:
+                        event_id = await run_in_threadpool(
+                            record_audit,
+                            svc,
+                            actor,
+                            method,
+                            route,
+                            status,
+                            outcome,
+                            request_id,
+                        )
+                    except (OSError, RuntimeError, SQLAlchemyError):
+                        audit_logger.error("audit_storage_unavailable")
+                audit_logger.info(
+                    "mailbox_access",
+                    extra={
+                        "event_id": event_id,
+                        "actor": actor,
+                        "action": method,
+                        "path": route,
+                        "outcome": outcome,
+                        "status_code": status,
+                    },
+                )
             logger.info(
                 "http_request_complete",
                 extra={
@@ -194,9 +249,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if request.url.path.startswith("/api/v1/mailboxes"):
             logger.error("mailbox_internal_error")
         else:
-            logger.error(
-                "unhandled_application_error", exc_info=(type(exc), exc, exc.__traceback__)
-            )
+            logger.error("unhandled_application_error")
         return JSONResponse(
             status_code=500,
             content={

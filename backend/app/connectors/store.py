@@ -64,7 +64,7 @@ class Mailboxes:
             now = time.monotonic()
             while self.attempts and self.attempts[0] <= now - 60:
                 self.attempts.popleft()
-            if len(self.attempts) >= 10:
+            if len(self.attempts) >= self.config.login_attempts_per_minute:
                 raise Unavailable(
                     "login_throttled", 429, max(1, int(60 - (now - self.attempts[0])) + 1)
                 )
@@ -653,6 +653,20 @@ class Mailboxes:
         if choice is None:
             raise Unavailable("selection_expired", 409)
         reference = MessageRef(**self.vault.open("selection", key, choice["payload"]))
+        from app.response.schema import quarantine
+
+        def check_local_quarantine(conn: Connection) -> None:
+            if conn.scalar(
+                select(quarantine.c.acquisition)
+                .join(acquisitions, acquisitions.c.id == quarantine.c.acquisition)
+                .where(quarantine.c.mailbox == cid, quarantine.c.active,
+                       acquisitions.c.message_key == digest(reference.key)).limit(1)
+            ):
+                raise Unavailable("message_locally_quarantined", 409)
+
+        with self.db.connect() as conn:
+            self.alive(conn, owner)
+            check_local_quarantine(conn)
         adapter, secret, generation = self.credentials(owner, cid)
         if generation != choice["generation"]:
             raise Unavailable("selection_expired", 409)
@@ -678,6 +692,7 @@ class Mailboxes:
         with self.db.begin() as conn:
             self.alive(conn, owner)
             self.check(self.connection(conn, owner, cid, locked=True), generation)
+            check_local_quarantine(conn)
             acquisition, created = self.save_acquisition(
                 conn,
                 cid,

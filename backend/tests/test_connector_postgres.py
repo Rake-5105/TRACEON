@@ -10,15 +10,16 @@ from cryptography.fernet import Fernet
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.schema import CreateSchema, DropSchema
 from test_connectors import Fake
+from test_multi_account_integration import migrate
 
 from app.connectors.contract import Identity
 from app.connectors.private import PrivateSettings, Vault
-from app.connectors.schema import acquisitions, schema
+from app.connectors.schema import acquisitions
 from app.connectors.store import Mailboxes
 
 
 @pytest.mark.integration
-def test_postgres_concurrent_dedup_and_owner_boundary():
+def test_postgres_concurrent_dedup_and_owner_boundary(monkeypatch):
     url = os.environ.get("PHASE06_TEST_DATABASE_URL")
     if not url:
         pytest.skip("Set the explicit local Phase 06 test database URL")
@@ -35,7 +36,7 @@ def test_postgres_concurrent_dedup_and_owner_boundary():
     with admin.begin() as tx:
         tx.execute(CreateSchema(name))
     try:
-        schema.create_all(con)
+        migrate(monkeypatch, target.update_query_dict({"options": f"-csearch_path={name}"}), "head")
         fake = Fake()
         password = PasswordHasher().hash("unique-fixture-password")
         config = PrivateSettings(owners={"alpha-fixture": password, "beta-fixture": password})

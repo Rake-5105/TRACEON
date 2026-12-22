@@ -1,6 +1,6 @@
 # Phase 14 · Evidence vault and forensic timeline
 
-**Implemented. Acceptance is PARTIAL.** TRACEON can preserve and verify exact acquired EML, decoded attachment copies and eligible analysis snapshots in owner-scoped collections. Custody, canonical manifests, a provenance-aware timeline and controlled ZIP export are implemented. Local fixtures passed. Live validation and the final Phase 13 timeline-consent regression remain open.
+**Implemented. Acceptance is PARTIAL.** TRACEON can preserve and verify exact acquired EML, decoded attachment copies and eligible analysis snapshots in owner-scoped collections. Custody, canonical manifests, a provenance-aware timeline and controlled ZIP export are implemented. Local fixtures passed, including the final timeline-consent regression. Outstanding live mailbox and browser evidence verification is mandatory in Phase 18.
 
 ## Inspection and compatibility
 
@@ -27,7 +27,7 @@ See [setup](PHASE_14_SETUP.md), [architecture and diagrams](PHASE_14_ARCHITECTUR
 | Chain of custody | PASS | Sequential, authenticated and scoped handling records. Parallel PostgreSQL writes tested. |
 | Tamper detection | PASS | Tests covered missing, corrupted, modified and malformed objects and changed or deleted chain entries. |
 | Tamper-evident audit | PASS within stated model | Sealed collection head and preceding links detect inconsistent modifications. Whole-store rollback requires a separately retained checkpoint. |
-| Automated timeline | PARTIAL | Provenance, sorting and filters tested. The final Phase 13 current-consent guard awaits a focused rerun. |
+| Automated timeline | PASS locally | Provenance, sorting, filtering and the final current-consent guard passed the evidence suite. Live browser validation remains a Phase 18 requirement. |
 | Timestamp provenance | PASS locally | Original header claim and timezone, unknown claim and normalized chronology tested independently. |
 | Investigation association | PASS | Mailbox-owned collections and acquisition-root/child relationships. |
 | Controlled export | PASS | Verified allowlisted ZIP, mandatory purpose and custody record. |
@@ -38,4 +38,4 @@ See [setup](PHASE_14_SETUP.md), [architecture and diagrams](PHASE_14_ARCHITECTUR
 | Documentation | PASS | Setup, architecture, API, results, limitations and custody policy documented. |
 | Evidence integrity of report | PASS | Fixture outcomes and unverified checks are distinguished. |
 
-The retention date is a review policy. The vault never deletes evidence automatically. Signing, automated integrity scheduling, cross-owner sharing and production WORM/administrator separation are outside the implemented local model. Before Phase 15, resolve production role delegation, retention approval and key recovery, audit access, and remaining live checks.
+The retention date is a review policy. The vault never deletes evidence automatically. Signing, automated integrity scheduling, cross-owner sharing and production WORM/administrator separation remain outside the local vault. Production role delegation, retention approval and key recovery remain open. The owner authorized Phase 15 local access-control integration and deferred outstanding live mailbox verification to the mandatory Phase 18 integration gate.

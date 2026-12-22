@@ -399,7 +399,7 @@ def index_history(request: Request, aid: ConnectionId, body: IndexHistory) -> Se
 
 @router.post("/export")
 def export(request: Request, body: Export) -> Response:
-    svc, owner = acting(request, mutate=True)
+    svc, owner = acting(request, mutate=True, permission="export")
     now = time.time()
     query = select(findings).where(
         findings.c.scope == owner.name,

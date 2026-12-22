@@ -42,7 +42,7 @@ def test_postgres_migration_monitored_preservation_and_concurrent_custody(
     case = create(svc, owner, cid, "Fixture evidence")["id"]
     with db.begin() as conn:
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one() == (
-            "0010_phase14_evidence"
+            "0012_phase16_response"
         )
         assert conn.execute(select(acquisitions.c.digest)).scalar_one() == sha256(EML)
         conn.execute(preferences.insert().values(mailbox=cid, generation=1, collection=case))

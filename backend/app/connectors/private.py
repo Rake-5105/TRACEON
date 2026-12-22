@@ -13,6 +13,7 @@ from .contract import Adapter, Secret, Unavailable
 from .gmail import Gmail
 from .graph import Graph
 from .imap import Imap, Profile
+from .permissions import Role
 
 CALLBACK = "/api/v1/mailboxes/oauth"
 
@@ -71,10 +72,14 @@ class GraphNotifications(Strict):
     def trusted_https(cls, url: str) -> str:
         parts = urlsplit(url)
         if (
-            parts.scheme != "https" or not parts.hostname
+            parts.scheme != "https"
+            or not parts.hostname
             or not re.fullmatch(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+", parts.hostname)
-            or parts.hostname.endswith(".localhost") or parts.netloc != parts.hostname
-            or parts.path != "/api/v1/provider-notifications/graph" or parts.query or parts.fragment
+            or parts.hostname.endswith(".localhost")
+            or parts.netloc != parts.hostname
+            or parts.path != "/api/v1/provider-notifications/graph"
+            or parts.query
+            or parts.fragment
         ):
             raise ValueError("Set the approved HTTPS Graph notification endpoint")
         return url
@@ -84,6 +89,7 @@ class PrivateSettings(Strict):
     origin: str = "http://localhost:5174"
     callback_origin: str = "http://localhost:8001"
     owners: dict[str, SecretStr]
+    owner_roles: dict[str, Role] = Field(default_factory=dict)
     gmail: OAuth | None = None
     graph: Microsoft | None = None
     gmail_notifications: GmailNotifications | None = None
@@ -93,6 +99,9 @@ class PrivateSettings(Strict):
     research_enabled: bool = False
     max_active_monitors: int = Field(default=5, ge=2, le=5)
     owner_session_minutes: int = Field(default=120, ge=30, le=240)
+    stream_limit: int = Field(default=16, ge=1, le=64)
+    login_attempts_per_minute: int = Field(default=10, ge=1, le=60)
+    graph_notification_requests_per_minute: int = Field(default=120, ge=10, le=600)
 
     @property
     def owner_session_seconds(self) -> int:
@@ -129,6 +138,8 @@ class PrivateSettings(Strict):
 
     @model_validator(mode="after")
     def same_browser_site(self) -> "PrivateSettings":
+        if self.owner_roles.keys() - self.owners.keys():
+            raise ValueError("Role entries must refer to locally provisioned owners")
         if (self.gmail_notifications and self.gmail is None) or (
             self.graph_notifications and self.graph is None
         ):

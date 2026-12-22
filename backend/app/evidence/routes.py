@@ -419,7 +419,7 @@ def read_manifest(
 
 @router.post("/{cid}/{case}/export")
 def export(request: Request, cid: ConnectionId, case: ConnectionId, body: Reason) -> Response:
-    svc, owner = acting(request, mutate=True)
+    svc, owner = acting(request, mutate=True, permission="export")
     with svc.db.begin() as conn:
         svc.alive(conn, owner)
         scope = scoped(conn, svc, cid, case, owner.name)

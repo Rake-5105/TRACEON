@@ -115,3 +115,15 @@ These sources support the specific limits summarized in the connector and forens
 - D-051. Use a Linux helper with no network, credentials or host binds. Pass bounded MIME over a private Unix socket. Use a single slot and a per-scan subprocess with capped CPU, memory, time and reply.
 - D-052. Opt in by connection generation, with separate OCR choice, or via an explicit single-message request. Publish a minimal reference alongside acquisition and keep raw files, decoded payloads and full OCR strings transient.
 - D-053. Use Tesseract with the Debian English model and pinned Pillow, ZXing-C++, pypdf, filetype and defusedxml. Keep URL normalization shared and defer scoring of attachment URLs inside the pinned research engine until an explicitly scoped interface is validated.
+
+## Phase 15 access decisions
+
+- Keep the local owner session and existing ownership predicates. Add permissions from protected local role configuration while preserving legacy owner capabilities.
+- Store sanitized operational events in a separate append-only relation. Preserve custody transactions and use the existing ownership boundary for audit reads.
+- Bound live connections and Graph notification arrival by process. Shared rate limits and a production identity service remain deployment decisions.
+
+## Phase 16 response decisions
+
+- Reuse the existing owner session and mailbox ownership checks. Version policy per mailbox with monitoring-only as the default.
+- Commit local response state together with the append-only journal and operational audit. Outbound execution requires its own approved capability and a durable intent and reconciliation protocol.
+- Provider adapters retain read-only grants. Keep evidence custody, local containment and provider mailbox state distinct.

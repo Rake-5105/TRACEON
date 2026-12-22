@@ -4,6 +4,7 @@ import asyncio
 import hmac
 import json
 import re
+import time
 from contextlib import suppress
 from typing import Annotated, Literal
 
@@ -12,6 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse
 
 from app.connectors.contract import Secret, Unavailable
+from app.connectors.permissions import require
 from app.connectors.routes import SID, ConnectionId, Input, acting, router
 
 streams = APIRouter(prefix="/api/v1/mailboxes")
@@ -124,11 +126,16 @@ async def stream_events(socket: WebSocket, cid: str | None, after: int, *, combi
 
     def get_view(cursor: int, initial: bool = False) -> Secret | None:
         owner = svc.owner(cookie)
+        require(svc.config.owner_roles.get(owner.name, "ADMIN"), "read")
         if combined:
             return overview(svc, owner, cid, cursor, force=initial)
         assert cid is not None
         return monitor.stream_view(owner, cid, cursor, initial)
 
+    if socket.app.state.active_mailbox_streams >= svc.config.stream_limit:
+        await socket.close(code=1013)
+        return
+    socket.app.state.active_mailbox_streams += 1
     try:
         view = await run_in_threadpool(get_view, after, True)
         await socket.accept()
@@ -158,6 +165,8 @@ async def stream_events(socket: WebSocket, cid: str | None, after: int, *, combi
         # Provider paths, database bindings, and cookie details do not leave this boundary.
         with suppress(RuntimeError):
             await socket.close(code=1011)
+    finally:
+        socket.app.state.active_mailbox_streams -= 1
 
 
 @notifications.post("/graph")
@@ -165,6 +174,14 @@ async def graph_notification(request: Request) -> Response:
     svc = getattr(request.app.state, "mailboxes", None)
     if svc is None or svc.config.graph_notifications is None:
         return Response(status_code=404)
+    attempts = request.app.state.graph_notification_attempts
+    now = time.monotonic()
+    while attempts and attempts[0] <= now - 60:
+        attempts.popleft()
+    if len(attempts) >= svc.config.graph_notification_requests_per_minute:
+        retry = max(1, int(60 - (now - attempts[0])) + 1)
+        return Response(status_code=429, headers={"Retry-After": str(retry)})
+    attempts.append(now)
     validations = request.query_params.getlist("validationToken")
     if validations:
         if len(validations) == 1 and re.fullmatch(r"[\x20-\x7e]{1,1024}", validations[0]):

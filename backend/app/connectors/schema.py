@@ -80,4 +80,8 @@ acquisitions = Table(
     Column("representation", String(32), nullable=False),
     Column("byte_count", BigInteger, nullable=False),
     UniqueConstraint("connection", "message_key", "digest", name="uq_mailbox_acquired_version"),
+    # PostgreSQL gets this constraint from the Phase 08 migration.
+    UniqueConstraint("id", "connection", name="uq_mailbox_acquisition_id_connection").ddl_if(
+        dialect="sqlite"
+    ),
 )

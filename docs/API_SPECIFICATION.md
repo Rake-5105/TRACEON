@@ -147,3 +147,13 @@ Owner-scoped routes under `/api/v1/mailboxes/insights/{mailbox_id}` provide cons
 ## Phase 14 evidence API
 
 The owner-scoped evidence vault exposes collection, upload, verification, timeline, custody, manifest and purpose-bound export endpoints. [Phase 14 endpoint contract](PHASE_14_API_DOCUMENTATION.md)
+# Phase 15 operations endpoints
+
+The existing versioned mailbox endpoints retain their paths and response formats. The API documentation in local development is served at `/docs` and `/openapi.json`. These operations use the existing development API token and an authenticated local owner cookie with the `operate` permission.
+
+| Method and route | Result |
+| --- | --- |
+| `GET /api/v1/mailboxes/operations/status` | PostgreSQL and Redis connectivity, configured providers, experimental analysis availability and active stream count in this API process. Provider configuration alone gives no indication of live provider health. |
+| `GET /api/v1/mailboxes/operations/audit?limit=30` | Newest operational audit rows for the authenticated administrator's own identity. The valid limit is 1–100. |
+
+Unauthenticated requests return 401. An authenticated role without the required permission receives 403. Owner-scoped resources belonging to another identity continue to return 404. Existing route and domain schemas are documented in the phase-specific API specifications. See [the role matrix](RBAC_PERMISSION_MATRIX.md).

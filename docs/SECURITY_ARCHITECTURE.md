@@ -1,0 +1,9 @@
+# Phase 15 access and audit architecture
+
+The existing local owner authentication uses Argon2id passwords and expiring database-backed sessions. Each successful sign-in rotates the session identifier and logout invalidates it. Browser actions retain same-origin checks and the session-bound CSRF secret. Gmail and Graph consent still authorize read-only mailbox access independently of TRACEON sign-in.
+
+The API derives the configured role from the authenticated identity and applies the [permission matrix](RBAC_PERMISSION_MATRIX.md). Resource queries separately enforce ownership. The WebSocket path checks origin, proxy authorization and session before acceptance, bounds connection count and send time, and rechecks the session and permitted mailbox on replay and polling. Limits are per API process. No cross-owner delegation is exposed.
+
+Application audit persists allowlisted metadata to PostgreSQL and emits a correlated structured log event. It records HTTP status and OAuth outcomes without storing query strings, request bodies, credentials, cookies, evidence or OAuth state. PostgreSQL triggers block ordinary update, deletion and truncation. The application handles storage failures in a separate transaction, so audit persistence is best effort and is not an atomic prerequisite to mailbox actions. Audit events differ from the Phase 14 custody chain, which stays part of the evidence workflow.
+
+Provider notifications still use their existing trust boundaries. Graph notification items are mapped to the current mailbox subscription and checked against the stored client state before waking the monitor. Its request budget is configurable per API process. Other configured providers retain their existing polling, push-pull or IDLE mechanisms. A notification cannot authorize acquisition or commit a synchronization checkpoint.

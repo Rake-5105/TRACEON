@@ -1,6 +1,6 @@
 # Project progress
 
-Updated on 2026-12-21 (Asia/Calcutta)
+Updated on 2026-12-22 (Asia/Calcutta)
 
 ## Developer onboarding
 
@@ -10,7 +10,11 @@ Team onboarding can reuse an existing Google OAuth Web client. Setup prompts for
 
 ## Current phase
 
-**Phase 14 implemented. Acceptance is PARTIAL.** The encrypted vault, custody chain, verification, forensic timeline and export are implemented. Local fixture regressions passed; the final timeline consent guard and live browser/provider checks remain open. See the [report](PHASE_14_REPORT.md) and [setup guide](PHASE_14_SETUP.md).
+**Phase 16 implemented. Acceptance is PARTIAL.** The local response workflow, reversible TRACEON quarantine, incident state, analyst feedback and mailbox indicator lists are implemented. The backend, infrastructure and frontend regressions passed. Provider mutations are unavailable. See the [Phase 16 report](PHASE_16_REPORT.md) for results and the remaining live and provider integration requirements.
+
+**Phase 15 implemented. Acceptance is PARTIAL.** Local role permissions, operational audit, administrator status, WebSocket limits and Graph notification budgeting are implemented. The pre-implementation Phase 14 timeline-consent check passed. See the [Phase 15 report](PHASE_15_REPORT.md) for validation and outstanding acceptance checks.
+
+**Phase 14 implemented. Acceptance is PARTIAL.** The encrypted vault, custody chain, verification, forensic timeline and export are implemented. All 10 local evidence tests passed on the final consent guard. The owner made outstanding live mailbox and browser evidence verification mandatory for Phase 18. See the [report](PHASE_14_REPORT.md) and [setup guide](PHASE_14_SETUP.md).
 
 **Phase 13 implemented. Acceptance is PARTIAL.** Mailbox-scoped graph leads, behavior baselines, review and frontend integration are implemented. Live campaign and mailbox profiling validation remain open. See the [Phase 13 report](PHASE_13_REPORT.md) and [setup](PHASE_13_SETUP.md).
 
@@ -126,4 +130,4 @@ The native PostgreSQL service on port 5432 was not modified. Docker Desktop was 
 
 The Starlette TestClient deprecation remains a maintenance item. The license metadata review and npm audit have limited scope. A separate Python vulnerability audit and distribution notice review remain open before distribution. The initial migration contains no domain tables. Production identity and authorization, multi-account monitoring and complete provider validation remain open. Phase 07 implements the initial local outbox, cursor recovery and WebSocket path.
 
-**Stop before Phase 15.** Phase 18 must record independent evidence for the deferred Phase 08 live two-mailbox lifecycle and live experimental ML gates. Preserve all held-out evaluation records and existing model artifacts.
+**Stop before Phase 17.** Phase 18 must record independent evidence for the deferred Phase 08 two-mailbox lifecycle, live experimental ML, outstanding browser evidence workflows and the live local response workflow on a dedicated mailbox. Any provider-side response acceptance also requires an implemented adapter and explicit write consent. Preserve all held-out evaluation records and existing model artifacts.

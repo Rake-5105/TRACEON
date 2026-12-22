@@ -14,6 +14,7 @@ from app.core.auth import require_dev_api_token
 from app.forensics.schema import settings as forensic_settings
 
 from .contract import Secret
+from .permissions import Permission, require
 
 if TYPE_CHECKING:
     from .store import Mailboxes, Owner
@@ -87,13 +88,23 @@ def service(request: Request) -> "Mailboxes":
     return cast("Mailboxes", svc)
 
 
-def acting(request: Request, *, mutate: bool = False) -> tuple["Mailboxes", "Owner"]:
+def acting(
+    request: Request,
+    *,
+    mutate: bool = False,
+    permission: Permission | None = None,
+) -> tuple["Mailboxes", "Owner"]:
     from .store import csrf_matches
 
     svc = service(request)
     owner = svc.owner(request.cookies.get(SID))
+    request.state.audit_actor = owner.name
     if mutate and not csrf_matches(owner, request.headers.get("x-mailbox-csrf")):
         raise reject("csrf_denied", 403)
+    require(
+        svc.config.owner_roles.get(owner.name, "ADMIN"),
+        permission or ("write" if mutate else "read"),
+    )
     return svc, owner
 
 
@@ -133,6 +144,7 @@ def login(request: Request, response: Response, body: Login) -> Secret:
     token, owner = svc.login(
         body.username, body.password.get_secret_value(), request.cookies.get(SID)
     )
+    request.state.audit_actor = owner.name
     response.set_cookie(
         SID,
         token,
@@ -147,7 +159,7 @@ def login(request: Request, response: Response, body: Login) -> Secret:
 
 @router.post("/logout")
 def logout(request: Request, response: Response) -> Secret:
-    svc, _ = acting(request, mutate=True)
+    svc, _ = acting(request, mutate=True, permission="read")
     svc.logout(request.cookies.get(SID))
     response.delete_cookie(
         SID,
@@ -219,8 +231,11 @@ def callback(request: Request, provider: Literal["gmail", "graph"]) -> RedirectR
     from .contract import Unavailable
 
     svc = service(request)
+    request.state.oauth_outcome = "unavailable"
     try:
         owner = svc.owner(request.cookies.get(SID))
+        request.state.audit_actor = owner.name
+        require(svc.config.owner_roles.get(owner.name, "ADMIN"), "write")
         values = {}
         for name, value in request.query_params.multi_items():
             if name not in ("code", "state", "error"):
@@ -243,6 +258,7 @@ def callback(request: Request, provider: Literal["gmail", "graph"]) -> RedirectR
             "mailbox_already_connected": "already-connected",
             "mailbox_identity_mismatch": "identity-mismatch",
         }.get(error.code, "unavailable")
+    request.state.oauth_outcome = outcome
     return RedirectResponse(f"{svc.config.origin}/#mailbox-{outcome}", status_code=303)
 
 

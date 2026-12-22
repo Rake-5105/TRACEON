@@ -64,3 +64,12 @@ All notable project changes are recorded here.
 
 - Added opt-in exact EML and attachment preservation, custody, verification, canonical manifests, evidence timeline and controlled ZIP export.
 - Added a mailbox Evidence vault panel and additive migration. See [setup](docs/PHASE_14_SETUP.md) and [validation](docs/PHASE_14_REPORT.md).
+# Phase 15 · API, database and access controls
+
+- Added local role permissions, configurable login and live stream limits, owner-scoped audit reads and an administrator operations summary.
+- Added the append-only audit migration `0011_phase15_audit`. Phase 14 timeline consent passed its local regression. The outstanding live evidence workflow is mandatory in Phase 18.
+
+## Phase 16 · Local threat response
+
+- Added advisory recommendations, versioned mailbox policies, approval-gated local quarantine and restoration, incident reviews, exact indicator lists and separate analyst feedback.
+- Migration `0012_phase16_response` adds append-only response policy and history records. Provider connectors retain their read-only grants.

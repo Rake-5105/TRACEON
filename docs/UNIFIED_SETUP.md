@@ -39,4 +39,8 @@ Repeat runs reuse configured Gmail without prompting or overwriting it. For pre-
 
 The saved selection is reused across actions. A different running worker profile is reported as a conflict so setup does not repurpose an existing worker. To change a reused worker profile, stop it through the launcher that owns it and apply the intended Compose configuration explicitly. State and host diagnostics are under ignored `.cache/unified-<project>.*`. The state records container identities and host process start/command signatures. Use the same `-ProjectName` for status and stop. The app uses its existing durable queue if the tracked host tree is interrupted. The generated credentials and artifacts are kept outside setup logs.
 
+The existing database-head check applies the additive Phase 15 audit migration during normal startup. Existing protected Gmail configuration and local owner sign-in are reused. Local operators can configure roles and limits in the protected connector settings. See [the role matrix](RBAC_PERMISSION_MATRIX.md).
+
+The same command applies Phase 16 migration `0012_phase16_response`. New mailboxes start in monitoring-only mode. Local quarantine requires the mailbox owner to enable the human-approval policy and explicitly approve each action. Setup keeps Gmail and Graph scopes and IMAP access read-only. See the [local response workflow](QUARANTINE_AND_RESTORATION.md).
+
 See [validation and limits](SETUP_VALIDATION_REPORT.md).

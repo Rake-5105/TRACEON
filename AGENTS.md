@@ -31,4 +31,8 @@ Phase 12 authorizes opt-in local indicator capture, scoped historical reassessme
 
 Phase 13 authorizes dedicated-test-mailbox campaign leads and independent behavioral consent. Keep profile and graph evidence owner-scoped, use local bounded analysis, and require an analyst to confirm findings. See `docs/PHASE_13_REPORT.md`.
 
-Phase 14 authorizes explicit preservation of dedicated test evidence in the local vault. Keep raw evidence transient outside that opt-in, prohibit automatic deletion and external uploads, and verify and audit controlled export. See `docs/PHASE_14_REPORT.md`. Stop before Phase 15.
+Phase 14 authorizes explicit preservation of dedicated test evidence in the local vault. Keep raw evidence transient outside that opt-in, prohibit automatic deletion and external uploads, and verify and audit controlled export. See `docs/PHASE_14_REPORT.md`. Phase 18 must verify outstanding live mailbox and browser evidence workflows with dedicated test accounts.
+
+Phase 15 implements API, database and local access-control integration. The Phase 14 timeline-consent regression passed before implementation. Preserve the remaining Phase 18 live evidence checks and the documented limits on production observability, shared rate limiting and general audit reliability.
+
+The owner authorized Phase 16 for local recommendations, incident management and human-approved reversible quarantine. Keep provider connectors read-only and mark provider-side actions unavailable until separately scoped consent, reconciliation and dedicated-mailbox verification are implemented. No unattended remediation, permanent deletion or automatic evidence retention. Stop after Phase 16 validation. Phase 17 requires separate owner approval.

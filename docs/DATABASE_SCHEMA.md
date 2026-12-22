@@ -108,3 +108,6 @@ Revision `0009_phase13_insights` adds eight tables following Phase 12. `insight_
 ## Phase 14 custody and evidence tables
 
 Revision `0010_phase14_evidence` adds owner-scoped collections and monitor preferences, immutable evidence metadata and encrypted blobs, policy controls, append-only custody, manifests, exports and integrity alerts. PostgreSQL triggers guard immutable relations. [Phase 14 architecture](PHASE_14_ARCHITECTURE.md)
+## Phase 15 operational audit
+
+`0011_phase15_audit` adds `mailbox_security_audit` with a UUID-format event identifier, UTC timestamp, optional local actor, HTTP method, route template, outcome, status code and correlation identifier. The actor/time/ID index supports bounded latest-first reads by the authenticated operator. PostgreSQL rejects updates, deletes, and truncation via a statement trigger. Downgrading drops this audit table and its history. Existing acquisition, mailbox and custody relations are unchanged by the migration.

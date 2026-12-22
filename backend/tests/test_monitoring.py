@@ -345,6 +345,21 @@ def test_owner_stream_catchup_csrf_and_expiry(setup):
             stream.receive_json()
 
 
+def test_phase15_stream_capacity_recovers_after_disconnect(setup):
+    from starlette.websockets import WebSocketDisconnect
+
+    monitor, _, client, _, cid, _ = setup
+    monitor.svc.config.stream_limit = 1
+    path = "ws://localhost:8000" + api(f"{cid}/monitor/stream?after=0")
+    with client.websocket_connect(path) as stream:
+        assert stream.receive_json()["cursor"] == "0"
+        with pytest.raises(WebSocketDisconnect) as blocked, client.websocket_connect(path):
+            pytest.fail("The connection limit was not enforced")
+        assert blocked.value.code == 1013
+    with client.websocket_connect(path) as stream:
+        assert stream.receive_json()["cursor"] == "0"
+
+
 def test_pause_resume_disconnect_cancel_old_leases(setup):
     monitor, _, _, _, cid, owner = setup
     monitor.control(owner, cid, "start")
@@ -471,6 +486,7 @@ def test_graph_basic_delivery_binds_client_state_tenant_and_mailbox(setup):
     monitor.svc.config.graph_notifications = GraphNotifications(
         url="https://hooks.example.org/api/v1/provider-notifications/graph"
     )
+    monitor.svc.config.graph_notification_requests_per_minute = 10
     with monitor.db.begin() as conn:
         save_subscription(
             monitor.svc,
@@ -495,6 +511,10 @@ def test_graph_basic_delivery_binds_client_state_tenant_and_mailbox(setup):
     assert client.post(path, json={"value": [notice]}).status_code == 202
     assert client.post(path, json={"value": [notice]}).status_code == 202
     assert client.post(path, json={"value": [dict(notice, clientState="wrong")]}).status_code == 403
+    for _ in range(6):
+        assert client.post(path, json={"value": [notice]}).status_code == 202
+    throttled = client.post(path, json={"value": [notice]})
+    assert throttled.status_code == 429 and int(throttled.headers["Retry-After"]) >= 1
     with monitor.db.connect() as conn:
         assert len(conn.execute(select(hints)).all()) == 1
 

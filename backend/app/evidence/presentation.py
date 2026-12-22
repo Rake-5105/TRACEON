@@ -327,7 +327,9 @@ def package(
             "manifests/evidence.json": canonical(document),
             "custody/events.json": canonical(journal),
             "timeline/events.json": canonical(timeline(conn, svc, case, scope["mailbox"], journal)),
-            "README.md": b"TRACEON forensic export. Handle the acquired content as untrusted data.\n",
+            "README.md": (
+                b"TRACEON forensic export. Handle the acquired content as untrusted data.\n"
+            ),
         }
     )
     index = dict(

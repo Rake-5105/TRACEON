@@ -21,7 +21,7 @@ from app.connectors.contract import Identity
 from app.connectors.gmail import Gmail
 from app.connectors.http import Http
 from app.connectors.private import PrivateSettings, Vault
-from app.connectors.schema import acquisitions, schema
+from app.connectors.schema import acquisitions
 from app.connectors.store import Mailboxes
 from app.monitoring.runner import TASK
 from app.monitoring.schema import events, jobs, monitors, results
@@ -51,7 +51,7 @@ def wait_for(predicate, timeout=35):
     pytest.fail("The isolated Linux worker did not reach the expected durable state.")
 
 
-def test_dedicated_linux_worker_restart_without_ui():
+def test_dedicated_linux_worker_restart_without_ui(monkeypatch):
     host = os.environ.get("PHASE07_TEST_DATABASE_URL")
     image = os.environ.get("PHASE07_TEST_WORKER_IMAGE")
     if not host or not image:
@@ -154,7 +154,9 @@ def test_dedicated_linux_worker_restart_without_ui():
         assert launched.returncode == 0, launched.stderr.strip()
 
     try:
-        schema.create_all(database)
+        from test_multi_account_integration import migrate
+
+        migrate(monkeypatch, host_url, "head")
         references = []
         scan_target = 100
 
